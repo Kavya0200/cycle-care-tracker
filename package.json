@@ -1,0 +1,17 @@
+{
+  "name": "budget-friendly-period-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A local period and period-expense tracker backed by SQLite.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "sql.js": "^1.13.0",
+    "express": "^4.21.2"
+  }
+}

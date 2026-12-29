@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Period Tracker</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body class="auth-visible">
+  <div class="auth-atmosphere" aria-hidden="true">
+    <span class="auth-orb"></span><span class="auth-orb"></span><span class="auth-orb"></span>
+    <span class="auth-orb"></span><span class="auth-orb"></span>
+  </div>
+  <section id="auth-screen" class="auth-shell" aria-labelledby="auth-title">
+    <a class="brand auth-brand" href="/" aria-label="Period Tracker home"><span class="brand-mark" aria-hidden="true">♡</span><span>PERIOD TRACKER</span></a>
+    <p class="auth-kicker">YOUR PRIVATE CYCLE JOURNAL</p>
+    <p class="intro">A calm, private place to keep track of your cycle and costs.</p>
+    <div class="card auth-card">
+      <h1 id="auth-title" class="auth-card-title">LOGIN</h1>
+      <p id="auth-card-copy" class="auth-card-copy">Sign in to continue to your tracker.</p>
+      <div id="auth-main">
+      <div class="auth-modes" role="group" aria-label="Choose account action">
+        <button class="auth-mode" id="login-mode" type="button" aria-pressed="true">Login</button>
+        <button class="auth-mode" id="register-mode" type="button" aria-pressed="false">Create account</button>
+      </div>
+      <div id="auth-message" class="app-message" role="alert" aria-live="polite" hidden></div>
+      <form id="auth-form">
+        <div class="field" id="auth-name-field" hidden>
+          <label for="auth-name">Your name</label>
+          <input id="auth-name" name="name" type="text" maxlength="80" autocomplete="name">
+        </div>
+        <div id="recovery-fields" class="recovery-fields" hidden>
+          <div class="field">
+            <label for="register-recovery-question">Security question <span class="optional-note">(optional)</span></label>
+            <select id="register-recovery-question" name="recoveryQuestion">
+              <option value="">Choose a security question</option>
+              <option>What is your mother's birthplace?</option>
+              <option>What was your first pet's name?</option>
+              <option>What is your favourite food?</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="register-recovery-answer">Security answer</label>
+            <input id="register-recovery-answer" name="recoveryAnswer" type="text" maxlength="256" autocomplete="off">
+            <span class="subtle password-hint">Answers are case-insensitive. Leave both recovery fields blank to skip.</span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="auth-email">Email address</label>
+          <input id="auth-email" name="email" type="email" maxlength="254" autocomplete="email" required>
+        </div>
+        <div class="field">
+          <label for="auth-password">Password</label>
+          <div class="password-input-shell">
+            <input id="auth-password" name="password" type="password" minlength="8" maxlength="256" autocomplete="current-password" required>
+            <button class="password-toggle" id="password-toggle" type="button" aria-label="Show password" aria-pressed="false">
+              <svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.4 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="eye-closed" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="m3 3 18 18M10.6 5.7A9.8 9.8 0 0 1 12 5.5c6.1 0 9.5 6.5 9.5 6.5a15 15 0 0 1-3.1 3.8M6.2 6.7C3.8 8.3 2.5 12 2.5 12S5.9 18.5 12 18.5c1.2 0 2.3-.3 3.3-.7"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+            </button>
+          </div>
+          <span class="subtle password-hint" id="password-hint" hidden>Use at least 8 characters.</span>
+        </div>
+        <div class="auth-options">
+          <div class="auth-shortcuts">
+            <label class="remember-control" for="remember-me"><input id="remember-me" type="checkbox"><span>Remember me</span></label>
+            <a class="auth-link" id="forgot-password-link" href="#">Forgot password?</a>
+          </div>
+          <span class="session-note">Email only · session expires after 7 days</span>
+        </div>
+        <button class="button button-primary submit-button" id="auth-submit" type="submit">SIGN IN</button>
+      </form>
+      </div>
+      <section id="reset-password-view" class="reset-password-view" hidden>
+        <form id="recovery-question-form">
+          <div class="field">
+            <label for="recovery-email">Email address</label>
+            <input id="recovery-email" type="email" maxlength="254" autocomplete="email" required>
+          </div>
+          <div id="recovery-question-message" class="app-message" role="alert" hidden></div>
+          <button class="button button-primary submit-button" id="recovery-question-submit" type="submit">SHOW SECURITY QUESTION</button>
+        </form>
+        <form id="reset-password-form" hidden>
+          <p class="reset-question-label">Your security question</p>
+          <p id="recovery-question-text" class="recovery-question-text"></p>
+          <div class="field">
+            <label for="recovery-answer">Security answer</label>
+            <input id="recovery-answer" type="text" maxlength="256" autocomplete="off" required>
+          </div>
+          <div class="field">
+            <label for="new-password">New password</label>
+            <input id="new-password" type="password" minlength="8" maxlength="256" autocomplete="new-password" required>
+          </div>
+          <div id="reset-password-message" class="app-message" role="alert" hidden></div>
+          <button class="button button-primary submit-button" id="reset-password-submit" type="submit">SAVE NEW PASSWORD</button>
+        </form>
+        <button class="text-button reset-back" id="reset-back" type="button">Back to login</button>
+      </section>
+      <button class="auth-help-link" id="help-support-open" type="button">Help &amp; Support</button>
+      <p class="auth-privacy">Your account data is private and stored in this app's SQLite database.</p>
+    </div>
+  </section>
+
+  <div id="tracker-app" class="tracker-app" hidden>
+    <header class="app-header">
+      <a class="brand" href="#" data-view-link="periods"><span class="brand-mark" aria-hidden="true">♡</span><span>Period Tracker</span></a>
+      <nav class="top-nav" aria-label="Main navigation">
+        <button class="nav-item active" type="button" data-view="periods" aria-current="page">Periods</button>
+        <button class="nav-item" type="button" data-view="food">Food &amp; Care</button>
+        <button class="nav-item" type="button" data-view="budget">Budget &amp; Costs</button>
+      </nav>
+      <div class="header-actions">
+        <span class="user-name" id="user-name"></span>
+        <button class="icon-button" id="theme-toggle" type="button" aria-label="Switch to dark mode" title="Toggle color theme">Dark mode</button>
+        <button class="icon-button logout-button" id="logout-button" type="button">Logout</button>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <div id="loading-state" class="loading-state" aria-live="polite">Loading your tracker…</div>
+      <div id="tracker-content" hidden>
+        <section class="view active" data-view="periods" aria-labelledby="periods-title">
+          <div class="page-heading">
+            <div><p class="eyebrow">YOUR PERSONAL CYCLE LOG</p><h1 id="periods-title">Period tracker</h1></div>
+            <button class="button button-soft" id="print-button" type="button">Print doctor summary</button>
+          </div>
+
+          <article class="card cycle-summary">
+            <div>
+              <p class="eyebrow">CYCLE OVERVIEW</p>
+              <h2 id="cycle-status">Tracking normally</h2>
+              <p id="cycle-countdown" class="summary-copy">Add a period start date to see your estimate.</p>
+            </div>
+            <dl class="summary-stats">
+              <div><dt>Average cycle</dt><dd id="average-cycle">20 days</dd></div>
+              <div><dt>Next expected period</dt><dd id="next-period-date">Not available</dd></div>
+              <div><dt>Last period</dt><dd id="last-period">Not logged</dd></div>
+            </dl>
+          </article>
+
+          <div class="period-layout">
+            <section class="card">
+              <p class="eyebrow">KEEP YOUR HISTORY UP TO DATE</p>
+              <h2 id="period-form-title">Log a period</h2>
+              <form id="period-form" class="simple-form">
+                <input id="period-id" type="hidden">
+                <div class="field">
+                  <label for="period-date">Period start date</label>
+                  <input id="period-date" name="startDate" type="date" required>
+                </div>
+                <div class="field">
+                  <label for="flow">Flow</label>
+                  <select id="flow" name="flow" required>
+                    <option>Light</option><option selected>Medium</option><option>Heavy</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="period-notes">Notes <span class="subtle">(optional)</span></label>
+                  <textarea id="period-notes" name="notes" maxlength="2000" rows="3" placeholder="Anything you'd like to remember"></textarea>
+                </div>
+                <div class="form-actions">
+                  <button class="button button-primary" id="period-submit" type="submit">Save period</button>
+                  <button class="button button-quiet" id="period-cancel" type="button" hidden>Cancel edit</button>
+                </div>
+              </form>
+            </section>
+
+            <section class="card">
+              <div class="card-heading"><div><p class="eyebrow">YOUR RECORDS</p><h2>Period history</h2></div></div>
+              <div id="cycle-history" class="entry-list"></div>
+            </section>
+          </div>
+
+          <section id="doctor-report" class="print-report" aria-label="Doctor summary">
+            <h1>Period Tracker — Doctor Summary</h1>
+            <p id="report-owner"></p>
+            <p id="report-cycle-overview"></p>
+            <h2>Period history</h2>
+            <div id="doctor-cycle-list"></div>
+            <h2>Period-related costs</h2>
+            <p id="report-expense-total"></p>
+            <div id="doctor-expense-list"></div>
+            <p class="report-disclaimer">Cycle estimates are for personal tracking and are not a medical diagnosis.</p>
+          </section>
+        </section>
+
+        <section class="view" data-view="food" aria-labelledby="food-title" hidden>
+          <div class="page-heading"><div><p class="eyebrow">SIMPLE EVERYDAY IDEAS</p><h1 id="food-title">Food &amp; Care</h1></div></div>
+          <article class="card food-card">
+            <p id="food-current-match" class="subtle"></p>
+            <div class="food-condition-tabs" role="tablist" aria-label="Food and care topics">
+              <button class="food-condition-tab" type="button" role="tab" data-food-condition="heavy" aria-selected="false">Heavy flow</button>
+              <button class="food-condition-tab" type="button" role="tab" data-food-condition="medium" aria-selected="false">Light / medium</button>
+              <button class="food-condition-tab" type="button" role="tab" data-food-condition="late" aria-selected="false">Late period</button>
+              <button class="food-condition-tab" type="button" role="tab" data-food-condition="short" aria-selected="false">Short cycle</button>
+            </div>
+            <div id="food-guide-content"></div>
+            <p class="food-disclaimer">These are general nutrition suggestions, not a medical prescription. Please consult a gynecologist for persistent irregular, very heavy, or delayed periods.</p>
+          </article>
+        </section>
+
+        <section class="view" data-view="budget" aria-labelledby="budget-title" hidden>
+          <div class="page-heading"><div><p class="eyebrow">PERIOD-RELATED SPENDING</p><h1 id="budget-title">Budget &amp; costs</h1></div></div>
+          <div class="budget-layout">
+            <section class="card">
+              <div class="card-heading budget-heading">
+                <div><p class="eyebrow">MONTHLY TOTAL</p><h2 id="budget-month-title">This month</h2></div>
+                <label class="month-control" for="expense-month">Month<input id="expense-month" type="month"></label>
+              </div>
+              <p class="monthly-total" id="monthly-spent">₹0.00</p>
+              <div class="budget-edit">
+                <label for="monthly-budget">Monthly budget (₹)</label>
+                <div class="inline-field"><input id="monthly-budget" type="number" min="0" step="0.01" value="1000" inputmode="decimal"><button class="button button-soft" id="save-budget" type="button">Save budget</button></div>
+              </div>
+              <div class="budget-meter" role="progressbar" id="budget-progress" aria-label="Monthly budget used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="budget-fill" id="budget-fill"></div></div>
+              <p class="budget-note" id="budget-message"></p>
+              <h3 class="list-heading">Expenses this month</h3>
+              <div id="expense-history" class="entry-list"></div>
+            </section>
+
+            <section class="card">
+              <p class="eyebrow">ADD OR EDIT A COST</p>
+              <h2 id="expense-form-title">Add expense</h2>
+              <form id="expense-form" class="simple-form">
+                <input id="expense-id" type="hidden">
+                <div class="field"><label for="expense-date">Date</label><input id="expense-date" name="expenseDate" type="date" required></div>
+                <div class="field">
+                  <label for="category">Category</label>
+                  <select id="category" name="category" required>
+                    <option>Sanitary Pads</option><option>Menstrual Cup / Tampons</option><option>Pain Relief / Medicines</option><option>Doctor Consultation</option><option>Lab Tests / Scans</option><option>Diet / Supplements</option><option>Hygiene / Intimate Care</option><option>Other</option>
+                  </select>
+                </div>
+                <div class="field"><label for="amount">Amount (₹)</label><input id="amount" name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" inputmode="decimal" required></div>
+                <div class="field"><label for="expense-note">Note <span class="subtle">(optional)</span></label><input id="expense-note" name="notes" type="text" maxlength="500" placeholder="Add a note"></div>
+                <div class="form-actions">
+                  <button class="button button-primary" id="expense-submit" type="submit">Save expense</button>
+                  <button class="button button-quiet" id="cancel-expense-edit" type="button" hidden>Cancel edit</button>
+                </div>
+              </form>
+            </section>
+          </div>
+        </section>
+      </div>
+      <details class="account-recovery" id="account-recovery-panel">
+        <summary>Account help &amp; recovery settings</summary>
+        <div class="card recovery-settings-card">
+          <p class="subtle">Set a security question and answer so you can reset your password locally. Your answer is stored as a salted hash.</p>
+          <p id="current-recovery-question" class="current-recovery-question" role="status">Recovery settings not loaded.</p>
+          <form id="account-recovery-form" class="simple-form">
+            <div class="field">
+              <label for="account-recovery-question">Security question</label>
+              <select id="account-recovery-question" required>
+                <option value="">Choose a security question</option>
+                <option>What is your mother's birthplace?</option>
+                <option>What was your first pet's name?</option>
+                <option>What is your favourite food?</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="account-recovery-answer">Security answer</label>
+              <input id="account-recovery-answer" type="text" maxlength="256" autocomplete="off" required>
+              <span class="subtle">Answers are case-insensitive.</span>
+            </div>
+            <button class="button button-soft" id="account-recovery-submit" type="submit">Save recovery details</button>
+          </form>
+          <p id="account-recovery-message" class="account-recovery-message" role="status" hidden></p>
+        </div>
+      </details>
+    </main>
+  </div>
+
+  <dialog id="help-support-dialog" class="auth-help-dialog" aria-labelledby="help-support-title">
+    <div class="help-dialog-panel">
+      <div class="help-dialog-heading">
+        <div><p class="auth-kicker">LOCAL ACCOUNT HELP</p><h2 id="help-support-title">Help &amp; Support</h2></div>
+        <button class="help-close" id="help-support-close" type="button" aria-label="Close Help & Support">×</button>
+      </div>
+      <section>
+        <h3>Quick troubleshooting</h3>
+        <ul>
+          <li>Check for typing mistakes in your email and password.</li>
+          <li>Check whether Caps Lock is on.</li>
+          <li>Forgot Password uses your saved security question and answer. It does not send an email.</li>
+          <li>If no security question is configured, contact the person who set up this app.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>Privacy</h3>
+        <p>Your tracker data is stored in this computer's local SQLite <code>database.db</code>. This local app does not upload or share your data online.</p>
+      </section>
+      <section>
+        <h3>Contact support</h3>
+        <p>For local help, contact your app administrator. No support email is configured in this app.</p>
+      </section>
+    </div>
+  </dialog>
+
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
