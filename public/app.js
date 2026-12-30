@@ -44,24 +44,84 @@
     }
   };
 
+  const PHASE_GUIDE = {
+    menstrual: {
+      label: "Menstrual phase",
+      title: "Warmth, iron & gentle movement",
+      groups: [
+        { heading: "Budget-friendly plates", items: "Dal with spinach, ragi porridge, chana, eggs, or khichdi with leafy greens; add lemon or guava for vitamin C." },
+        { heading: "Comfort care", items: "A warm compress, water, rest, and a short gentle walk if it feels good." }
+      ],
+      avoid: "No foods are universally off-limits. Limit tea or coffee right with iron-rich meals if iron intake is a concern."
+    },
+    follicular: {
+      label: "Follicular phase",
+      title: "Build steady energy",
+      groups: [
+        { heading: "Simple nourishment", items: "Eggs or paneer, dal, seasonal vegetables, curd, peanuts, and whole grains such as millet or roti." },
+        { heading: "Everyday care", items: "Return to movement gradually, drink regularly, and keep meals balanced." }
+      ],
+      avoid: "There is no required phase-specific restriction; choose foods that suit your appetite and budget."
+    },
+    ovulation: {
+      label: "Ovulation window",
+      title: "Colorful food & hydration",
+      groups: [
+        { heading: "Easy combinations", items: "Seasonal fruit, cucumber, sprouts or chana, dal, and a handful of seeds or peanuts." },
+        { heading: "Everyday care", items: "Keep water nearby and choose comfortable movement." }
+      ],
+      avoid: "No specific foods need to be avoided based on the estimated ovulation date."
+    },
+    luteal: {
+      label: "Luteal phase",
+      title: "Regular meals & steady comfort",
+      groups: [
+        { heading: "Satisfying snacks", items: "Banana with peanuts, roasted chana, curd, oats, or a small portion of dark chocolate." },
+        { heading: "Simple meals", items: "Vegetable khichdi, dal and rice, or eggs/paneer with seasonal vegetables." }
+      ],
+      avoid: "Limit foods that personally worsen bloating or discomfort; there is no one-size-fits-all list."
+    }
+  };
+  const SELF_CARE_ITEMS = [
+    { id: "hydration", label: "Drink water through the day" },
+    { id: "iron-rich-meal", label: "Add an iron-rich food to a meal" },
+    { id: "light-walk", label: "Take a light walk or stretch" },
+    { id: "heat-pad", label: "Use a heat pad if it feels soothing" },
+    { id: "rest", label: "Make time for rest" }
+  ];
+
   const state = {
     user: null,
     cycles: [],
     expenses: [],
+    dailyLogs: [],
+    selfCare: [],
+    analytics: { monthlyTotals: [], categoryTotals: [] },
     averageCycleLength: 20,
+    defaultCycleLength: 20,
+    defaultPeriodDuration: 5,
     nextExpectedPeriodDate: null,
     shortCycleAlert: false,
+    irregularCycleAlert: false,
     totalSpentThisMonth: 0,
     selectedMonthTotal: 0,
     monthlyBudget: 1000,
+    preferredCurrency: "₹",
     selectedMonth: localDateValue().slice(0, 7),
+    calendarMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+    selectedDate: localDateValue(),
     theme: "light",
     foodCondition: "medium",
-    foodConditionManual: false
+    foodPhase: null,
+    foodConditionManual: false,
+    foodPhaseManual: false,
+    expenseCategoryFilter: "",
+    expenseKeyword: ""
   };
 
   const byId = (id) => document.getElementById(id);
   const authScreen = byId("auth-screen");
+  const landingPage = byId("landing-page");
   const trackerApp = byId("tracker-app");
   const trackerContent = byId("tracker-content");
   const loadingState = byId("loading-state");
@@ -78,6 +138,7 @@
   const expenseForm = byId("expense-form");
   let authMode = "login";
   let recoveryEmail = "";
+  let authReturnFocus = null;
   let recoverySettingsLoaded = false;
   let toastTimer;
 
@@ -100,7 +161,7 @@
   }
 
   function formatRupees(amount) {
-    return `₹${Number(amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    return `${state.preferredCurrency}${Number(amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   }
 
   async function api(url, options = {}) {
@@ -149,17 +210,20 @@
     const isRegister = mode === "register";
     byId("login-mode").setAttribute("aria-pressed", String(!isRegister));
     byId("register-mode").setAttribute("aria-pressed", String(isRegister));
+    byId("login-mode").hidden = !isRegister;
+    byId("register-mode").hidden = isRegister;
+    byId("auth-mode-prompt").textContent = isRegister ? "Already have an account?" : "Need an account?";
     byId("auth-name-field").hidden = !isRegister;
     byId("recovery-fields").hidden = !isRegister;
     byId("forgot-password-link").hidden = isRegister;
     authName.required = isRegister;
     byId("auth-main").hidden = false;
     byId("reset-password-view").hidden = true;
-    byId("auth-title").textContent = isRegister ? "CREATE ACCOUNT" : "LOGIN";
+    byId("auth-title").textContent = isRegister ? "Create an account" : "Log in";
     byId("auth-card-copy").textContent = isRegister
-      ? "Create an account to keep your cycle journal private."
-      : "Sign in to continue to your tracker.";
-    byId("auth-submit").textContent = isRegister ? "CREATE ACCOUNT" : "SIGN IN";
+      ? "Start a private space for your cycle and everyday care."
+      : "Welcome back. Your private tracker is ready.";
+    byId("auth-submit").textContent = isRegister ? "CREATE ACCOUNT" : "LOG IN";
     byId("auth-submit").dataset.defaultLabel = byId("auth-submit").textContent;
     byId("password-hint").hidden = !isRegister;
     authPassword.autocomplete = isRegister ? "new-password" : "current-password";
@@ -172,7 +236,7 @@
     authMessage.hidden = true;
     byId("auth-main").hidden = true;
     byId("reset-password-view").hidden = false;
-    byId("auth-title").textContent = "RESET PASSWORD";
+    byId("auth-title").textContent = "Reset password";
     byId("auth-card-copy").textContent = "Recover access with the security question saved on your account.";
     recoveryEmail = authEmail.value.trim();
     byId("recovery-email").value = recoveryEmail;
@@ -252,18 +316,31 @@
   }
 
   async function refreshData() {
-    const [cyclesResult, settings] = await Promise.all([
+    const [cyclesResult, settings, dailyResult, analytics, careResult] = await Promise.all([
       api("/api/cycles"),
-      api("/api/settings")
+      api("/api/settings"),
+      api("/api/daily-logs"),
+      api("/api/analytics"),
+      api(`/api/self-care?date=${encodeURIComponent(state.selectedDate)}`)
     ]);
     state.cycles = cyclesResult.cycles;
     state.averageCycleLength = cyclesResult.averageCycleLength;
     state.nextExpectedPeriodDate = cyclesResult.nextExpectedPeriodDate;
     state.shortCycleAlert = cyclesResult.shortCycleAlert;
+    state.irregularCycleAlert = cyclesResult.irregularCycleAlert;
     state.monthlyBudget = settings.monthlyBudget;
+    state.defaultCycleLength = settings.defaultCycleLength;
+    state.defaultPeriodDuration = settings.defaultPeriodDuration;
+    state.preferredCurrency = settings.preferredCurrency;
+    state.dailyLogs = dailyResult.logs;
+    state.analytics = analytics;
+    state.selfCare = careResult.checklist;
     setTheme(settings.theme);
     byId("monthly-budget").value = String(state.monthlyBudget);
     byId("expense-month").value = state.selectedMonth;
+    byId("settings-cycle-length").value = String(state.defaultCycleLength);
+    byId("settings-period-duration").value = String(state.defaultPeriodDuration);
+    byId("settings-currency").value = state.preferredCurrency;
     await refreshExpenses();
     render();
   }
@@ -278,6 +355,7 @@
     if (byId("account-recovery-panel").open) loadAccountRecoverySettings();
     document.body.classList.remove("auth-visible");
     authScreen.hidden = true;
+    landingPage.hidden = true;
     trackerApp.hidden = false;
     trackerContent.hidden = true;
     loadingState.hidden = false;
@@ -295,14 +373,35 @@
   function showAuthScreen(message = "") {
     document.body.classList.add("auth-visible");
     trackerApp.hidden = true;
+    landingPage.hidden = false;
     authScreen.hidden = false;
+    byId("auth-email").focus();
     if (message) showAuthMessage(message);
+  }
+
+  function openAuthScreen(mode, trigger = document.activeElement) {
+    authReturnFocus = trigger;
+    setAuthMode(mode);
+    document.body.classList.add("auth-visible");
+    authScreen.hidden = false;
+    byId(mode === "register" ? "auth-name" : "auth-email").focus();
+  }
+
+  function closeAuthScreen() {
+    authScreen.hidden = true;
+    document.body.classList.remove("auth-visible");
+    if (authReturnFocus && authReturnFocus.isConnected) authReturnFocus.focus();
+    authReturnFocus = null;
   }
 
   function render() {
     renderCycleSummary();
     renderCycleHistory();
+    renderDashboard();
+    renderCalendar();
+    renderInsights();
     renderFoodGuide();
+    renderSelfCare();
     renderBudget();
     renderDoctorSummary();
   }
@@ -341,6 +440,154 @@
     byId("last-period").textContent = latest ? formatDate(latest.startDate) : "Not logged";
   }
 
+  function getCurrentPhase() {
+    const latest = state.cycles[0];
+    if (!latest) return { phase: "follicular", day: null };
+    const day = Math.max(1, dayNumber(localDateValue()) - dayNumber(latest.startDate) + 1);
+    const ovulationDay = Math.max(1, state.averageCycleLength - 14);
+    if (day <= state.defaultPeriodDuration) return { phase: "menstrual", day };
+    if (day >= ovulationDay - 1 && day <= ovulationDay + 1) return { phase: "ovulation", day };
+    if (day > ovulationDay + 1) return { phase: "luteal", day };
+    return { phase: "follicular", day };
+  }
+
+  function renderDashboard() {
+    const today = localDateValue();
+    const nextDate = state.nextExpectedPeriodDate;
+    const daysUntil = nextDate ? dayNumber(nextDate) - dayNumber(today) : null;
+    const phase = getCurrentPhase();
+    const tips = {
+      menstrual: "Take it gently: warmth, hydration, and rest can support comfort.",
+      follicular: "A good time for steady meals and movement that feels comfortable.",
+      ovulation: "Keep water nearby and notice how your energy and body feel.",
+      luteal: "Regular meals, rest, and gentle movement can support everyday comfort."
+    };
+    byId("dashboard-today").textContent = formatDate(today);
+    byId("dashboard-countdown").textContent = !state.cycles.length
+      ? "Log a period to see your estimate"
+      : daysUntil < 0
+        ? `Your period may be ${Math.abs(daysUntil)} ${Math.abs(daysUntil) === 1 ? "day" : "days"} late`
+        : daysUntil === 0
+          ? "Next period estimated today"
+          : `Next period estimated in ${daysUntil} ${daysUntil === 1 ? "day" : "days"}`;
+    byId("phase-badge").textContent = `${phase.phase[0].toUpperCase()}${phase.phase.slice(1)} phase${phase.day ? ` · Day ${phase.day}` : ""}`;
+    byId("phase-tip").textContent = tips[phase.phase];
+    byId("dashboard-average-cycle").textContent = `${state.averageCycleLength} days`;
+    const durations = state.cycles.map((cycle) => {
+      if (cycle.endDate) return dayNumber(cycle.endDate) - dayNumber(cycle.startDate) + 1;
+      return Number(cycle.durationDays) || 0;
+    }).filter((duration) => duration > 0);
+    const averageDuration = durations.length
+      ? Math.round(durations.reduce((sum, duration) => sum + duration, 0) / durations.length)
+      : state.defaultPeriodDuration;
+    byId("dashboard-average-period").textContent = durations.length ? `${averageDuration} days` : `~${averageDuration} days`;
+    const regularity = daysUntil < 0 ? "Late"
+      : state.irregularCycleAlert || state.shortCycleAlert ? "Irregular"
+        : "Regular";
+    byId("dashboard-regularity").textContent = state.cycles.length > 1 ? regularity : "Building history";
+    const banner = byId("reminder-banner");
+    const reminders = [];
+    if (nextDate && daysUntil >= 0 && daysUntil <= 5) reminders.push(`Your next period is estimated ${daysUntil === 0 ? "today" : `in ${daysUntil} days`}.`);
+    if (nextDate && daysUntil < 0) reminders.push(`Your period estimate was ${Math.abs(daysUntil)} days ago. Predictions can vary.`);
+    const lastSupplies = state.expenses.find((expense) => /sanitary pads|menstrual cup/i.test(expense.category));
+    if (nextDate && daysUntil >= 0 && daysUntil <= 7 &&
+        (!lastSupplies || dayNumber(today) - dayNumber(lastSupplies.expenseDate) > 25)) {
+      reminders.push("Check your period supplies; your estimate is coming up.");
+    }
+    banner.textContent = reminders.join(" ");
+    banner.hidden = reminders.length === 0;
+  }
+
+  function cycleEndDay(cycle) {
+    if (cycle.endDate) return dayNumber(cycle.endDate);
+    const duration = Number(cycle.durationDays) || state.defaultPeriodDuration;
+    return dayNumber(cycle.startDate) + Math.max(1, duration) - 1;
+  }
+
+  function renderCalendar() {
+    const monthStart = new Date(state.calendarMonth.getFullYear(), state.calendarMonth.getMonth(), 1);
+    byId("calendar-month-label").textContent = monthStart.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    const firstCell = new Date(monthStart);
+    firstCell.setDate(1 - monthStart.getDay());
+    const today = localDateValue();
+    const logByDate = new Map(state.dailyLogs.map((log) => [log.logDate, log]));
+    const predictedStarts = state.nextExpectedPeriodDate ? [state.nextExpectedPeriodDate] : [];
+    const container = byId("cycle-calendar");
+    container.replaceChildren();
+    for (let index = 0; index < 42; index += 1) {
+      const date = new Date(firstCell);
+      date.setDate(firstCell.getDate() + index);
+      const value = localDateValue(date);
+      const dayIndex = dayNumber(value);
+      const inMonth = date.getMonth() === monthStart.getMonth();
+      const cycle = state.cycles.find((item) => dayIndex >= dayNumber(item.startDate) && dayIndex <= cycleEndDay(item));
+      const log = logByDate.get(value);
+      const predicted = predictedStarts.some((start) => {
+        const distance = dayIndex - dayNumber(start);
+        return distance >= 0 && distance < state.defaultPeriodDuration;
+      });
+      const fertile = predictedStarts.some((start) => {
+        const ovulation = dayNumber(start) - 14;
+        return dayIndex >= ovulation - 4 && dayIndex <= ovulation;
+      });
+      const cell = document.createElement("button");
+      cell.type = "button";
+      cell.dataset.date = value;
+      cell.className = `calendar-day${inMonth ? "" : " outside-month"}${value === today ? " today" : ""}${value === state.selectedDate ? " selected" : ""}${cycle || (log && log.flowIntensity) ? " has-flow" : ""}${predicted ? " is-predicted" : ""}${fertile ? " is-fertile" : ""}${log && (log.symptoms.length || log.mood) ? " has-symptom" : ""}`;
+      cell.setAttribute("role", "gridcell");
+      const labelBits = [formatDate(value), cycle ? "logged period" : "", log && log.flowIntensity ? `${log.flowIntensity} flow` : "", predicted ? "predicted period" : "", fertile ? "estimated fertile window" : "", log && log.symptoms.length ? "symptoms logged" : ""].filter(Boolean);
+      cell.setAttribute("aria-label", labelBits.join(", "));
+      const number = document.createElement("span");
+      number.className = "calendar-day-number";
+      number.textContent = String(date.getDate());
+      cell.appendChild(number);
+      if (cycle || (log && log.flowIntensity)) {
+        const dot = document.createElement("i");
+        dot.className = `flow-dot flow-${String(log && log.flowIntensity || cycle.flow).toLowerCase()}`;
+        dot.setAttribute("aria-hidden", "true");
+        cell.appendChild(dot);
+      }
+      if (log && (log.symptoms.length || log.mood)) {
+        const symptomDot = document.createElement("i");
+        symptomDot.className = "symptom-dot";
+        symptomDot.setAttribute("aria-hidden", "true");
+        cell.appendChild(symptomDot);
+      }
+      container.appendChild(cell);
+    }
+  }
+
+  function renderInsights() {
+    const symptoms = new Map();
+    state.dailyLogs.forEach((log) => log.symptoms.forEach((symptom) => symptoms.set(symptom, (symptoms.get(symptom) || 0) + 1)));
+    const symptomSummary = [...symptoms.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const painLogs = state.dailyLogs.filter((log) => Number.isFinite(log.painLevel));
+    const averagePain = painLogs.length
+      ? (painLogs.reduce((sum, log) => sum + log.painLevel, 0) / painLogs.length).toFixed(1)
+      : "—";
+    const moods = new Map();
+    state.dailyLogs.forEach((log) => { if (log.mood) moods.set(log.mood, (moods.get(log.mood) || 0) + 1); });
+    const commonMood = [...moods.entries()].sort((a, b) => b[1] - a[1])[0];
+    const stats = [
+      ["Most common symptoms", symptomSummary.length ? symptomSummary.map(([name, count]) => `${name} (${count})`).join(", ") : "Add daily logs to discover patterns"],
+      ["Average pain", painLogs.length ? `${averagePain} / 5` : "No pain logs yet"],
+      ["Most logged mood", commonMood ? commonMood[0] : "No mood logs yet"]
+    ];
+    const container = byId("cycle-insights");
+    container.replaceChildren();
+    stats.forEach(([label, value]) => {
+      const item = document.createElement("div");
+      item.className = "insight-item";
+      const name = document.createElement("span");
+      name.className = "subtle";
+      name.textContent = label;
+      const detail = document.createElement("strong");
+      detail.textContent = value;
+      item.append(name, detail);
+      container.appendChild(item);
+    });
+  }
+
   function createActionButton(label, action, id, extraClass = "") {
     const button = document.createElement("button");
     button.type = "button";
@@ -370,7 +617,7 @@
       title.textContent = formatDate(cycle.startDate);
       const description = document.createElement("p");
       description.className = "subtle";
-      description.textContent = `${cycle.flow} flow${cycle.notes ? ` · ${cycle.notes}` : ""}`;
+      description.textContent = `${cycle.flow} flow${cycle.durationDays ? ` · ${cycle.durationDays} days` : ""}${cycle.notes ? ` · ${cycle.notes}` : ""}`;
       details.append(title, description);
       const actions = document.createElement("div");
       actions.className = "entry-actions";
@@ -386,31 +633,44 @@
   function getAutomaticFoodCondition() {
     if (state.nextExpectedPeriodDate && state.nextExpectedPeriodDate < localDateValue()) return "late";
     if (state.cycles.length > 1 && state.averageCycleLength < 21) return "short";
+    const recentLog = state.dailyLogs.find((log) => log.logDate === localDateValue());
+    if (recentLog && recentLog.symptoms.some((symptom) => ["Cramps", "Fatigue", "Headache"].includes(symptom))) return "heavy";
+    if (recentLog && recentLog.symptoms.some((symptom) => ["Bloating", "Mood Swings"].includes(symptom))) return "medium";
     return state.cycles[0] && state.cycles[0].flow === "Heavy" ? "heavy" : "medium";
   }
 
   function renderFoodGuide() {
     const automatic = getAutomaticFoodCondition();
-    if (!state.foodConditionManual) state.foodCondition = automatic;
-    const selected = FOOD_GUIDE[state.foodCondition] ? state.foodCondition : automatic;
-    byId("food-current-match").textContent = `Suggested for you now: ${FOOD_GUIDE[automatic].label}. You can browse all four topics below.`;
-    document.querySelectorAll("[data-food-condition]").forEach((button) => {
-      const active = button.dataset.foodCondition === selected;
+    const selectedCondition = state.foodConditionManual && FOOD_GUIDE[state.foodCondition] ? state.foodCondition : automatic;
+    const selectedPhase = state.foodPhaseManual && PHASE_GUIDE[state.foodPhase] ? state.foodPhase : getCurrentPhase().phase;
+    const showPhaseGuide = state.foodPhaseManual || (!state.foodConditionManual && automatic === "medium");
+    const matchReason = automatic === "late" ? "a late estimate"
+      : automatic === "short" ? "your shorter cycle pattern"
+        : state.dailyLogs.find((log) => log.logDate === localDateValue())?.symptoms.length ? "today's symptoms"
+          : "your latest flow";
+    byId("food-current-match").textContent = `Suggested support based on ${matchReason}. Current phase: ${PHASE_GUIDE[getCurrentPhase().phase].label}.`;
+    document.querySelectorAll("[data-food-condition], [data-food-phase]").forEach((button) => {
+      const active = button.dataset.foodCondition
+        ? !showPhaseGuide && button.dataset.foodCondition === selectedCondition
+        : showPhaseGuide && button.dataset.foodPhase === selectedPhase;
       button.setAttribute("aria-selected", String(active));
       button.tabIndex = active ? 0 : -1;
     });
 
-    const guide = FOOD_GUIDE[selected];
+    const guide = showPhaseGuide ? PHASE_GUIDE[selectedPhase] : FOOD_GUIDE[selectedCondition];
     const container = byId("food-guide-content");
     container.replaceChildren();
     const panel = document.createElement("section");
     panel.className = "food-guide-panel";
     const heading = document.createElement("h2");
     heading.textContent = guide.title;
-    const intro = document.createElement("p");
-    intro.className = "subtle";
-    intro.textContent = guide.intro;
-    panel.append(heading, intro);
+    panel.appendChild(heading);
+    if (guide.intro) {
+      const intro = document.createElement("p");
+      intro.className = "subtle";
+      intro.textContent = guide.intro;
+      panel.appendChild(intro);
+    }
     guide.groups.forEach((group) => {
       const groupElement = document.createElement("section");
       groupElement.className = "food-group";
@@ -446,6 +706,25 @@
     container.appendChild(panel);
   }
 
+  function renderSelfCare() {
+    byId("self-care-date-label").textContent = formatDate(state.selectedDate);
+    const container = byId("self-care-checklist");
+    container.replaceChildren();
+    SELF_CARE_ITEMS.forEach((item) => {
+      const label = document.createElement("label");
+      label.className = "checkbox-line";
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.value = item.id;
+      checkbox.checked = state.selfCare.includes(item.id);
+      checkbox.addEventListener("change", saveSelfCare);
+      const text = document.createElement("span");
+      text.textContent = item.label;
+      label.append(checkbox, text);
+      container.appendChild(label);
+    });
+  }
+
   function renderBudget() {
     const total = state.selectedMonthTotal;
     const budget = state.monthlyBudget;
@@ -453,24 +732,31 @@
     const percent = Math.round(ratio * 100);
     const monthDate = parseDate(`${state.selectedMonth}-01`);
     byId("budget-month-title").textContent = monthDate.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    document.querySelector('label[for="monthly-budget"]').textContent = `Monthly budget (${state.preferredCurrency})`;
+    document.querySelector('label[for="amount"]').textContent = `Amount (${state.preferredCurrency})`;
     byId("monthly-spent").textContent = formatRupees(total);
     byId("budget-progress").setAttribute("aria-valuenow", String(Math.min(percent, 100)));
     byId("budget-progress").setAttribute("aria-valuetext", `${formatRupees(total)} spent of ${formatRupees(budget)} budget`);
     byId("budget-fill").style.width = `${Math.min(percent, 100)}%`;
-    byId("budget-fill").className = `budget-fill${ratio >= 1 ? " over" : ratio >= 0.75 ? " near" : ""}`;
+    byId("budget-fill").className = `budget-fill${ratio >= 1 ? " over" : ratio >= 0.8 ? " near" : ""}`;
     byId("budget-message").textContent = budget === 0
       ? total ? "No monthly budget is set." : "Set a budget to track your spending."
         : ratio >= 1 ? `Over budget by ${formatRupees(total - budget)}.`
+          : ratio >= 0.8 ? `${formatRupees(budget - total)} remaining. You're nearing your monthly budget.`
           : `${formatRupees(budget - total)} remaining this month.`;
 
     const container = byId("expense-history");
     container.replaceChildren();
-    const expenses = state.expenses.filter((expense) => expense.expenseDate.slice(0, 7) === state.selectedMonth);
+    const expenses = state.expenses.filter((expense) => expense.expenseDate.slice(0, 7) === state.selectedMonth)
+      .filter((expense) => !state.expenseCategoryFilter || expense.category === state.expenseCategoryFilter)
+      .filter((expense) => !state.expenseKeyword ||
+        `${expense.category} ${expense.notes}`.toLowerCase().includes(state.expenseKeyword.toLowerCase()));
     if (!expenses.length) {
       const empty = document.createElement("p");
       empty.className = "empty-state";
       empty.textContent = "No costs recorded for this month.";
       container.appendChild(empty);
+      renderAnalytics();
       return;
     }
     expenses.forEach((expense) => {
@@ -496,22 +782,120 @@
       row.append(details, actions);
       container.appendChild(row);
     });
+    renderAnalytics();
+  }
+
+  function renderAnalytics() {
+    const bars = byId("monthly-spending-chart");
+    bars.replaceChildren();
+    const max = Math.max(1, ...state.analytics.monthlyTotals.map((item) => item.amount));
+    const chart = document.createElement("div");
+    chart.className = "monthly-bars";
+    state.analytics.monthlyTotals.forEach((item) => {
+      const column = document.createElement("div");
+      column.className = "month-bar-column";
+      const value = document.createElement("span");
+      value.className = "chart-value";
+      value.textContent = item.amount ? formatRupees(item.amount) : "—";
+      const track = document.createElement("div");
+      track.className = "month-bar-track";
+      const fill = document.createElement("i");
+      fill.style.height = `${item.amount ? Math.max(5, item.amount / max * 100) : 0}%`;
+      fill.title = `${item.month}: ${formatRupees(item.amount)}`;
+      track.appendChild(fill);
+      const label = document.createElement("span");
+      label.textContent = parseDate(`${item.month}-01`).toLocaleDateString(undefined, { month: "short" });
+      column.append(value, track, label);
+      chart.appendChild(column);
+    });
+    bars.appendChild(chart);
+    const categories = byId("category-breakdown-chart");
+    categories.replaceChildren();
+    if (!state.analytics.categoryTotals.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-state";
+      empty.textContent = "Add expenses to see your category breakdown.";
+      categories.appendChild(empty);
+      return;
+    }
+    const total = state.analytics.categoryTotals.reduce((sum, item) => sum + item.amount, 0);
+    const list = document.createElement("div");
+    list.className = "category-bars";
+    state.analytics.categoryTotals.slice(0, 6).forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "category-bar-row";
+      const label = document.createElement("span");
+      label.textContent = item.category;
+      const amount = document.createElement("strong");
+      amount.textContent = formatRupees(item.amount);
+      const track = document.createElement("div");
+      track.className = "category-track";
+      const fill = document.createElement("i");
+      fill.style.width = `${item.amount / total * 100}%`;
+      track.appendChild(fill);
+      row.append(label, amount, track);
+      list.appendChild(row);
+    });
+    categories.appendChild(list);
   }
 
   function renderDoctorSummary() {
     byId("report-owner").textContent = `Prepared for ${state.user.name} · ${formatDate(localDateValue())}`;
-    byId("report-cycle-overview").textContent = `Average cycle length: ${state.averageCycleLength} days. Next expected period: ${state.nextExpectedPeriodDate ? formatDate(state.nextExpectedPeriodDate) : "not available"}.`;
+    const cycleGaps = [];
+    const chronological = state.cycles.slice().reverse();
+    for (let index = 1; index < chronological.length; index += 1) {
+      cycleGaps.push(dayNumber(chronological[index].startDate) - dayNumber(chronological[index - 1].startDate));
+    }
+    const range = cycleGaps.length ? `${Math.min(...cycleGaps)}–${Math.max(...cycleGaps)} days` : "not enough history";
+    const heavyFlag = state.cycles.some((cycle) => cycle.flow === "Heavy") ? "Heavy flow logged" : "No heavy flow flagged";
+    const lateFlag = state.nextExpectedPeriodDate && state.nextExpectedPeriodDate < localDateValue() ? "Period estimate is late" : "No late estimate";
+    byId("report-cycle-overview").textContent =
+      `Average cycle length: ${state.averageCycleLength} days (observed range: ${range}). ` +
+      `Next expected period: ${state.nextExpectedPeriodDate ? formatDate(state.nextExpectedPeriodDate) : "not available"}. ` +
+      `${heavyFlag}; ${lateFlag}.`;
     const cycleList = byId("doctor-cycle-list");
     cycleList.replaceChildren();
     if (!state.cycles.length) {
       cycleList.textContent = "No period starts have been logged.";
     } else {
-      state.cycles.forEach((cycle) => {
-        const line = document.createElement("p");
-        line.textContent = `${formatDate(cycle.startDate)} · ${cycle.flow} flow${cycle.notes ? ` · ${cycle.notes}` : ""}`;
-        cycleList.appendChild(line);
+      const table = document.createElement("table");
+      table.className = "doctor-table";
+      const head = document.createElement("thead");
+      const headerRow = document.createElement("tr");
+      ["Start date", "End date", "Duration", "Flow"].forEach((label) => {
+        const cell = document.createElement("th");
+        cell.textContent = label;
+        headerRow.appendChild(cell);
       });
+      head.appendChild(headerRow);
+      const body = document.createElement("tbody");
+      state.cycles.slice(0, 6).forEach((cycle) => {
+        const row = document.createElement("tr");
+        const values = [
+          formatDate(cycle.startDate),
+          cycle.endDate ? formatDate(cycle.endDate) : "Not logged",
+          cycle.durationDays ? `${cycle.durationDays} days` : "Not logged",
+          cycle.flow
+        ];
+        values.forEach((value) => {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          row.appendChild(cell);
+        });
+        body.appendChild(row);
+      });
+      table.append(head, body);
+      cycleList.appendChild(table);
     }
+    const symptomCounts = new Map();
+    state.dailyLogs.forEach((log) => log.symptoms.forEach((symptom) =>
+      symptomCounts.set(symptom, (symptomCounts.get(symptom) || 0) + 1)));
+    const symptomsLine = document.createElement("p");
+    const commonSymptoms = [...symptomCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+    symptomsLine.textContent = `Symptom summary: ${commonSymptoms.length
+      ? commonSymptoms.map(([symptom, count]) => `${symptom} (${count})`).join(", ")
+      : "no daily symptoms recorded"}.`;
+    cycleList.appendChild(symptomsLine);
     byId("report-expense-total").textContent = `Spending this month: ${formatRupees(state.totalSpentThisMonth)}.`;
     const expenseList = byId("doctor-expense-list");
     expenseList.replaceChildren();
@@ -530,6 +914,7 @@
     periodForm.reset();
     byId("period-id").value = "";
     byId("period-date").value = localDateValue();
+    byId("period-end-date").value = "";
     byId("period-form-title").textContent = "Log a period";
     byId("period-submit").textContent = "Save period";
     byId("period-cancel").hidden = true;
@@ -541,6 +926,7 @@
     switchView("periods");
     byId("period-id").value = String(cycle.id);
     byId("period-date").value = cycle.startDate;
+    byId("period-end-date").value = cycle.endDate || "";
     byId("flow").value = cycle.flow;
     byId("period-notes").value = cycle.notes || "";
     byId("period-form-title").textContent = "Edit period";
@@ -556,6 +942,7 @@
     const existing = state.cycles.find((cycle) => String(cycle.id) === id);
     const body = {
       startDate: byId("period-date").value,
+      endDate: byId("period-end-date").value || null,
       flow: byId("flow").value,
       notes: byId("period-notes").value.trim(),
       durationDays: existing ? existing.durationDays : null,
@@ -664,6 +1051,194 @@
     }
   }
 
+  async function loadSelectedDate(date) {
+    state.selectedDate = date;
+    byId("daily-log-date").value = date;
+    byId("daily-entry-title").textContent = date === localDateValue() ? "Today's check-in" : `Check-in · ${formatDate(date)}`;
+    const existing = state.dailyLogs.find((log) => log.logDate === date);
+    byId("daily-flow").value = existing?.flowIntensity || "";
+    byId("daily-period-end").value = existing?.periodEndDate || "";
+    byId("daily-mood").value = existing?.mood || "";
+    byId("daily-energy").value = existing?.energyLevel ?? "";
+    byId("daily-pain").value = String(existing?.painLevel ?? 0);
+    byId("daily-water").value = String(existing?.waterGlasses ?? 0);
+    byId("daily-sleep").value = existing?.sleepHours ?? "";
+    byId("daily-medication").checked = Boolean(existing?.medicationTaken);
+    byId("daily-notes").value = existing?.notes || "";
+    document.querySelectorAll('input[name="daily-symptom"]').forEach((checkbox) => {
+      checkbox.checked = Boolean(existing?.symptoms.includes(checkbox.value));
+    });
+    const care = await api(`/api/self-care?date=${encodeURIComponent(date)}`);
+    state.selfCare = care.checklist;
+    renderSelfCare();
+    renderCalendar();
+  }
+
+  async function saveDailyLog(event) {
+    event.preventDefault();
+    const date = byId("daily-log-date").value;
+    const body = {
+      mood: byId("daily-mood").value,
+      energyLevel: byId("daily-energy").value ? Number(byId("daily-energy").value) : null,
+      painLevel: Number(byId("daily-pain").value),
+      waterGlasses: Number(byId("daily-water").value),
+      sleepHours: byId("daily-sleep").value ? Number(byId("daily-sleep").value) : null,
+      symptoms: [...document.querySelectorAll('input[name="daily-symptom"]:checked')].map((checkbox) => checkbox.value),
+      medicationTaken: byId("daily-medication").checked,
+      notes: byId("daily-notes").value.trim(),
+      flowIntensity: byId("daily-flow").value,
+      periodEndDate: byId("daily-period-end").value || null
+    };
+    const button = byId("daily-log-submit");
+    setBusy(button, true, "Saving…");
+    try {
+      await api(`/api/daily-logs/${encodeURIComponent(date)}`, { method: "PUT", body: JSON.stringify(body) });
+      if (body.flowIntensity || body.periodEndDate) {
+        const cycleForDate = state.cycles.find((cycle) =>
+          dayNumber(date) >= dayNumber(cycle.startDate) &&
+          dayNumber(date) <= (cycle.endDate ? dayNumber(cycle.endDate) : dayNumber(cycle.startDate) + 14)
+        );
+        if (cycleForDate) {
+          await api(`/api/cycles/${cycleForDate.id}`, {
+            method: "PUT",
+            body: JSON.stringify({
+              startDate: cycleForDate.startDate,
+              endDate: body.periodEndDate || cycleForDate.endDate || null,
+              flow: body.flowIntensity
+                ? (body.flowIntensity === "Spotting" ? "Light" : body.flowIntensity)
+                : cycleForDate.flow,
+              notes: cycleForDate.notes || "",
+              durationDays: cycleForDate.durationDays,
+              painLevel: cycleForDate.painLevel || "None",
+              symptoms: cycleForDate.symptoms || []
+            })
+          });
+        } else if (body.flowIntensity) {
+          await api("/api/cycles", {
+            method: "POST",
+            body: JSON.stringify({
+              startDate: date,
+              endDate: body.periodEndDate,
+              flow: body.flowIntensity === "Spotting" ? "Light" : body.flowIntensity,
+              notes: "",
+              painLevel: "None",
+              symptoms: []
+            })
+          });
+        }
+      }
+      await refreshData();
+      await loadSelectedDate(date);
+      renderDashboard();
+      renderCalendar();
+      renderInsights();
+      showToast("Daily check-in saved.");
+    } catch (error) {
+      showToast(error.message, "error");
+    } finally {
+      setBusy(button, false, "Save daily log");
+    }
+  }
+
+  async function saveSelfCare() {
+    const checklist = [...byId("self-care-checklist").querySelectorAll('input[type="checkbox"]:checked')]
+      .map((checkbox) => checkbox.value);
+    try {
+      const saved = await api("/api/self-care", {
+        method: "PUT",
+        body: JSON.stringify({ logDate: state.selectedDate, checklist })
+      });
+      state.selfCare = saved.checklist;
+      showToast("Self-care checklist saved.");
+    } catch (error) {
+      showToast(error.message, "error");
+      renderSelfCare();
+    }
+  }
+
+  function downloadBlob(filename, content, type) {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function csvCell(value) {
+    const text = String(value ?? "");
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+
+  function exportExpenseCsv() {
+    const lines = [["Date", "Category", "Amount", "Notes"].map(csvCell).join(",")];
+    state.expenses.filter((expense) => expense.expenseDate.slice(0, 7) === state.selectedMonth)
+      .filter((expense) => !state.expenseCategoryFilter || expense.category === state.expenseCategoryFilter)
+      .filter((expense) => !state.expenseKeyword ||
+        `${expense.category} ${expense.notes}`.toLowerCase().includes(state.expenseKeyword.toLowerCase()))
+      .forEach((expense) => lines.push([expense.expenseDate, expense.category, expense.amount, expense.notes].map(csvCell).join(",")));
+    downloadBlob("cycle-care-expenses.csv", `\uFEFF${lines.join("\r\n")}`, "text/csv;charset=utf-8");
+  }
+
+  async function exportFullCsv() {
+    let backup;
+    try {
+      backup = await api("/api/export/json");
+    } catch (error) {
+      showToast(error.message, "error");
+      return;
+    }
+    const lines = [["Record type", "Date", "Details", "Value", "Notes"].map(csvCell).join(",")];
+    backup.cycles.forEach((cycle) => lines.push([
+      "Period", cycle.startDate, `${cycle.flow} flow${cycle.endDate ? `; ended ${cycle.endDate}` : ""}`,
+      cycle.durationDays || "", cycle.notes
+    ].map(csvCell).join(",")));
+    backup.expenses.forEach((expense) => lines.push([
+      "Expense", expense.expenseDate, expense.category, expense.amount, expense.notes
+    ].map(csvCell).join(",")));
+    backup.dailyLogs.forEach((log) => lines.push([
+      "Daily health", log.logDate,
+      `Mood: ${log.mood}; Energy: ${log.energyLevel ?? ""}; Pain: ${log.painLevel}; Water: ${log.waterGlasses}; Sleep: ${log.sleepHours ?? ""}; Flow: ${log.flowIntensity}; Medication: ${log.medicationTaken}`,
+      log.symptoms.join("; "), log.notes
+    ].map(csvCell).join(",")));
+    backup.selfCare.forEach((item) => lines.push([
+      "Self-care", item.logDate, item.checklist.join("; "), "", ""
+    ].map(csvCell).join(",")));
+    lines.push(["Settings", "", `Cycle ${backup.settings.defaultCycleLength} days; period ${backup.settings.defaultPeriodDuration} days; budget ${backup.settings.monthlyBudget} ${backup.settings.preferredCurrency}`, "", ""].map(csvCell).join(","));
+    downloadBlob("cycle-care-full-export.csv", `\uFEFF${lines.join("\r\n")}`, "text/csv;charset=utf-8");
+  }
+
+  async function exportFullJson() {
+    try {
+      const response = await fetch("/api/export/json");
+      if (!response.ok) throw new Error(`Backup request failed (${response.status}).`);
+      downloadBlob("cycle-care-backup.json", await response.text(), "application/json;charset=utf-8");
+    } catch (error) {
+      showToast(error.message, "error");
+    }
+  }
+
+  async function saveTrackerSettings(event) {
+    event.preventDefault();
+    const body = {
+      defaultCycleLength: Number(byId("settings-cycle-length").value),
+      defaultPeriodDuration: Number(byId("settings-period-duration").value),
+      preferredCurrency: byId("settings-currency").value.trim()
+    };
+    try {
+      const settings = await api("/api/settings", { method: "PUT", body: JSON.stringify(body) });
+      state.defaultCycleLength = settings.defaultCycleLength;
+      state.defaultPeriodDuration = settings.defaultPeriodDuration;
+      state.preferredCurrency = settings.preferredCurrency;
+      if (state.cycles.length < 2) state.averageCycleLength = settings.defaultCycleLength;
+      render();
+      showToast("Cycle settings saved.");
+    } catch (error) {
+      showToast(error.message, "error");
+    }
+  }
+
   async function loadAccountRecoverySettings() {
     try {
       const result = await api("/api/auth/recovery-question");
@@ -755,7 +1330,7 @@
     } catch (error) {
       showAuthMessage(error.message);
     } finally {
-      setBusy(button, false, authMode === "register" ? "CREATE ACCOUNT" : "SIGN IN");
+      setBusy(button, false, authMode === "register" ? "CREATE ACCOUNT" : "LOG IN");
     }
   });
 
@@ -822,6 +1397,37 @@
   });
 
   const helpDialog = byId("help-support-dialog");
+  document.querySelectorAll("[data-auth-open]").forEach((button) => {
+    button.addEventListener("click", () => openAuthScreen(button.dataset.authOpen, button));
+  });
+  document.querySelectorAll("[data-auth-close]").forEach((link) => {
+    link.addEventListener("click", () => closeAuthScreen());
+  });
+  byId("auth-modal-close").addEventListener("click", closeAuthScreen);
+  authScreen.addEventListener("click", (event) => {
+    if (event.target === authScreen) closeAuthScreen();
+  });
+  authScreen.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeAuthScreen();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const focusable = [...authScreen.querySelectorAll(
+      'button:not([disabled]), a[href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])'
+    )].filter((element) => !element.closest("[hidden]") && element.offsetParent !== null);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
   byId("help-support-open").addEventListener("click", () => {
     if (!helpDialog.open) helpDialog.showModal();
   });
@@ -836,6 +1442,65 @@
     }
   });
   accountRecoveryForm.addEventListener("submit", saveAccountRecoverySettings);
+  byId("tracker-settings-form").addEventListener("submit", saveTrackerSettings);
+  byId("export-json").addEventListener("click", exportFullJson);
+  byId("export-full-csv").addEventListener("click", exportFullCsv);
+  byId("export-expenses-csv").addEventListener("click", exportExpenseCsv);
+  byId("settings-print-button").addEventListener("click", () => byId("print-button").click());
+  byId("daily-log-form").addEventListener("submit", saveDailyLog);
+  byId("daily-entry-close").addEventListener("click", () => {
+    byId("daily-entry-card").classList.remove("entry-open");
+  });
+  byId("cycle-calendar").addEventListener("click", async (event) => {
+    const button = event.target.closest(".calendar-day");
+    if (!button) return;
+    state.selectedDate = button.dataset.date;
+    try {
+      await loadSelectedDate(state.selectedDate);
+      byId("daily-entry-card").classList.add("entry-open");
+      byId("daily-entry-card").scrollIntoView({ behavior: "smooth", block: "start" });
+      renderCalendar();
+    } catch (error) {
+      showToast(error.message, "error");
+    }
+  });
+  byId("calendar-previous").addEventListener("click", () => {
+    state.calendarMonth = new Date(state.calendarMonth.getFullYear(), state.calendarMonth.getMonth() - 1, 1);
+    renderCalendar();
+  });
+  byId("calendar-next").addEventListener("click", () => {
+    state.calendarMonth = new Date(state.calendarMonth.getFullYear(), state.calendarMonth.getMonth() + 1, 1);
+    renderCalendar();
+  });
+  byId("calendar-today").addEventListener("click", async () => {
+    state.calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    try {
+      await loadSelectedDate(localDateValue());
+      renderCalendar();
+    } catch (error) {
+      showToast(error.message, "error");
+    }
+  });
+  document.querySelectorAll("[data-quick-action]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const action = button.dataset.quickAction;
+      if (action === "expense") {
+        switchView("budget");
+        resetExpenseForm();
+        byId("expense-form").scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      try {
+        await loadSelectedDate(localDateValue());
+        byId("daily-entry-card").classList.add("entry-open");
+        byId("daily-entry-card").scrollIntoView({ behavior: "smooth", block: "start" });
+        if (action === "flow") byId("daily-flow").focus();
+        else document.querySelector('input[name="daily-symptom"]').focus();
+      } catch (error) {
+        showToast(error.message, "error");
+      }
+    });
+  });
 
   periodForm.addEventListener("submit", savePeriod);
   byId("period-cancel").addEventListener("click", resetPeriodForm);
@@ -867,6 +1532,14 @@
     } catch (error) {
       showToast(error.message, "error");
     }
+  });
+  byId("expense-filter-category").addEventListener("change", (event) => {
+    state.expenseCategoryFilter = event.currentTarget.value;
+    renderBudget();
+  });
+  byId("expense-search").addEventListener("input", (event) => {
+    state.expenseKeyword = event.currentTarget.value.trim();
+    renderBudget();
   });
   byId("save-budget").addEventListener("click", saveMonthlyBudget);
   byId("theme-toggle").addEventListener("click", async () => {
@@ -906,18 +1579,25 @@
   });
   document.querySelector("[data-view-link]").addEventListener("click", (event) => {
     event.preventDefault();
-    switchView("periods");
+    switchView(event.currentTarget.dataset.viewLink);
   });
-  document.querySelectorAll("[data-food-condition]").forEach((button) => {
+  document.querySelectorAll("[data-food-condition], [data-food-phase]").forEach((button) => {
     button.addEventListener("click", () => {
-      state.foodCondition = button.dataset.foodCondition;
-      state.foodConditionManual = true;
+      if (button.dataset.foodPhase) {
+        state.foodPhase = button.dataset.foodPhase;
+        state.foodPhaseManual = true;
+        state.foodConditionManual = false;
+      } else {
+        state.foodCondition = button.dataset.foodCondition;
+        state.foodConditionManual = true;
+        state.foodPhaseManual = false;
+      }
       renderFoodGuide();
     });
   });
   document.querySelector(".food-condition-tabs").addEventListener("keydown", (event) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    const tabs = [...document.querySelectorAll("[data-food-condition]")];
+    const tabs = [...document.querySelectorAll("[data-food-condition], [data-food-phase]")];
     const index = tabs.indexOf(document.activeElement);
     if (index < 0) return;
     event.preventDefault();

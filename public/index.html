@@ -3,26 +3,122 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Period Tracker</title>
+  <title>Cycle Care Tracker</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
 </head>
-<body class="auth-visible">
-  <div class="auth-atmosphere" aria-hidden="true">
-    <span class="auth-orb"></span><span class="auth-orb"></span><span class="auth-orb"></span>
-    <span class="auth-orb"></span><span class="auth-orb"></span>
+<body>
+  <div id="landing-page" class="landing-page">
+    <header class="site-header">
+      <a class="brand site-brand" href="#home" aria-label="Cycle Care Tracker home"><span class="brand-mark" aria-hidden="true">♡</span><span>Cycle Care Tracker</span></a>
+      <nav class="site-nav" aria-label="Public navigation">
+        <a href="#home">Home</a>
+        <a href="#features">Features</a>
+        <a href="#food-preview">Food &amp; Care</a>
+        <a href="#budget-preview">Budget</a>
+        <a href="#about">About</a>
+      </nav>
+      <button class="site-login" type="button" data-auth-open="login">Login</button>
+    </header>
+    <main>
+      <section id="home" class="hero-section">
+        <div class="hero-content">
+          <p class="hero-eyebrow">A LITTLE MORE CARE, EVERY DAY</p>
+          <h1>Track Your Cycle,<br>Care &amp; Budget</h1>
+          <p class="hero-copy">A private space for period tracking, thoughtful food and wellness guidance, and everyday period-care spending in INR.</p>
+          <div class="hero-actions">
+            <button class="hero-button hero-button-light" type="button" data-auth-open="register">Get Started</button>
+            <button class="hero-button hero-button-outline" type="button" data-auth-open="login">Sign In</button>
+          </div>
+          <p class="hero-note">Private by design. Your tracker stays yours.</p>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="hero-orbit orbit-one"></div><div class="hero-orbit orbit-two"></div>
+          <div class="hero-glow"></div><div class="hero-card"><span class="hero-card-mark">♡</span><span>Make space<br>for your wellbeing.</span><i></i><i></i></div>
+        </div>
+      </section>
+
+      <section id="features" class="features-section">
+        <div class="section-heading">
+          <p class="section-eyebrow">A CALMER WAY TO KEEP TRACK</p>
+          <h2>What We Do</h2>
+          <span class="heading-rule" aria-hidden="true"></span>
+          <p>Helpful tools for understanding your cycle, caring for yourself, and planning your monthly essentials.</p>
+        </div>
+        <div class="feature-grid">
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="7" y="10" width="34" height="31" rx="5"/><path d="M15 6v9M33 6v9M7 19h34M16 27h5m6 0h5m-16 7h5"/></svg></div>
+            <p class="feature-kicker">KNOW YOUR RHYTHM</p><h3>Period &amp; Cycle Tracking</h3>
+            <p>Log flow and symptoms, explore cycle patterns, and see estimates on a clear interactive calendar.</p>
+            <a class="feature-link" href="#private-simple">Explore <span aria-hidden="true">↗</span></a>
+          </article>
+          <article id="food-preview" class="feature-card">
+            <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M24 41C12 35 8 26 12 17c3-7 11-10 19-8 7 2 10 8 8 15-2 8-8 13-15 17Z"/><path d="M16 30c5-7 10-11 18-15M24 25c-1-5 0-9 3-13"/></svg></div>
+            <p class="feature-kicker">CARE THAT FEELS DOABLE</p><h3>Food &amp; Care Guide</h3>
+            <p>Browse phase-aware nutrition ideas, practical home care, and small daily self-care reminders.</p>
+            <a class="feature-link" href="#private-simple">Explore <span aria-hidden="true">↗</span></a>
+          </article>
+          <article id="budget-preview" class="feature-card">
+            <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="7" y="11" width="34" height="28" rx="5"/><path d="M7 19h34M14 30h8m11-3v7m-3-4h6"/></svg></div>
+            <p class="feature-kicker">PLAN WITH CONFIDENCE</p><h3>Budget &amp; Cost Tracker</h3>
+            <p>Record period-care purchases in ₹, see spending trends, and keep an eye on your monthly budget.</p>
+            <a class="feature-link" href="#private-simple">Explore <span aria-hidden="true">↗</span></a>
+          </article>
+        </div>
+      </section>
+
+      <section id="private-simple" class="private-section">
+        <div class="private-inner">
+          <div class="private-copy">
+            <p class="section-eyebrow">YOUR SPACE, YOUR PACE</p>
+            <h2>Private &amp; Simple</h2>
+            <p>Cycle Care Tracker brings everyday cycle notes, wellness ideas, and budget planning together in one calm, personal space.</p>
+            <button class="hero-button hero-button-light" type="button" data-auth-open="register">Start your private tracker <span aria-hidden="true">→</span></button>
+          </div>
+          <div class="private-highlights">
+            <article><span class="highlight-icon" aria-hidden="true">◈</span><h3>100% Private Local Data</h3><p>Your account data stays in this app's SQLite database.</p></article>
+            <article><span class="highlight-icon" aria-hidden="true">✦</span><h3>Smart Cycle Estimates</h3><p>Predictions adapt to your logged cycle history and personal defaults.</p></article>
+            <article><span class="highlight-icon" aria-hidden="true">＋</span><h3>Doctor-Ready Summary</h3><p>Print a helpful overview to bring to your next appointment.</p></article>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer id="about" class="site-footer">
+      <div class="footer-main">
+        <div class="footer-about"><a class="brand footer-brand" href="#home"><span class="brand-mark" aria-hidden="true">♡</span><span>Cycle Care Tracker</span></a><h2>About Cycle Care Tracker</h2><p>A gentle, practical companion for tracking your cycle, everyday wellbeing, and period-care budget.</p></div>
+        <div class="footer-side"><p class="footer-label">YOUR PRIVACY MATTERS</p><p>Your account and tracker data are stored safely in this app's local SQLite database. Your personal journal is for you.</p><nav class="footer-links" aria-label="Footer quick links"><a href="#home">Home</a><a href="#features">Features</a><a href="#food-preview">Food &amp; Care</a><a href="#budget-preview">Budget</a><button type="button" data-auth-open="login">Login</button></nav></div>
+      </div>
+      <div class="footer-bottom"><span>Cycle Care Tracker</span><span>Personal tracking, not a medical diagnosis.</span></div>
+    </footer>
   </div>
-  <section id="auth-screen" class="auth-shell" aria-labelledby="auth-title">
-    <a class="brand auth-brand" href="/" aria-label="Period Tracker home"><span class="brand-mark" aria-hidden="true">♡</span><span>PERIOD TRACKER</span></a>
-    <p class="auth-kicker">YOUR PRIVATE CYCLE JOURNAL</p>
-    <p class="intro">A calm, private place to keep track of your cycle and costs.</p>
-    <div class="card auth-card">
-      <h1 id="auth-title" class="auth-card-title">LOGIN</h1>
-      <p id="auth-card-copy" class="auth-card-copy">Sign in to continue to your tracker.</p>
+
+  <section id="auth-screen" class="auth-overlay" role="dialog" aria-modal="true" aria-labelledby="auth-title" tabindex="-1" hidden>
+    <div class="auth-atmosphere" aria-hidden="true">
+      <span class="auth-orb"></span><span class="auth-orb"></span><span class="auth-orb"></span>
+      <span class="auth-orb"></span><span class="auth-orb"></span>
+    </div>
+    <div class="auth-shell">
+    <div class="card auth-card auth-split-card">
+      <aside class="auth-visual" aria-label="Cycle Care Tracker">
+        <a class="brand auth-brand" href="#home" data-auth-close aria-label="Cycle Care Tracker home"><span class="brand-mark" aria-hidden="true">♡</span><span>CYCLE CARE TRACKER</span></a>
+        <a class="auth-back-link" href="#home" data-auth-close><span aria-hidden="true">←</span> Back to website</a>
+        <div class="auth-visual-copy">
+          <p class="auth-visual-kicker">A GENTLER WAY TO CHECK IN</p>
+          <p>Private Cycle Care,<br>Calm Routines</p>
+          <span>Your personal space for cycle, care, and everyday wellbeing.</span>
+        </div>
+        <div class="auth-visual-indicators" aria-hidden="true"><i class="selected"></i><i></i><i></i></div>
+      </aside>
+      <div class="auth-panel">
+      <button class="auth-modal-close" id="auth-modal-close" type="button" aria-label="Close login">×</button>
+      <p class="auth-kicker">YOUR PRIVATE CYCLE JOURNAL</p>
+      <h1 id="auth-title" class="auth-card-title">Log in</h1>
+      <p id="auth-card-copy" class="auth-card-copy">Welcome back. Your private tracker is ready.</p>
       <div id="auth-main">
-      <div class="auth-modes" role="group" aria-label="Choose account action">
-        <button class="auth-mode" id="login-mode" type="button" aria-pressed="true">Login</button>
-        <button class="auth-mode" id="register-mode" type="button" aria-pressed="false">Create account</button>
+      <div class="auth-mode-switch" role="group" aria-label="Choose account action">
+        <span id="auth-mode-prompt">Need an account?</span>
+        <button class="auth-mode" id="login-mode" type="button" aria-pressed="true" hidden>Log in</button>
+        <button class="auth-mode" id="register-mode" type="button" aria-pressed="false">Create one</button>
       </div>
       <div id="auth-message" class="app-message" role="alert" aria-live="polite" hidden></div>
       <form id="auth-form">
@@ -99,15 +195,19 @@
       <button class="auth-help-link" id="help-support-open" type="button">Help &amp; Support</button>
       <p class="auth-privacy">Your account data is private and stored in this app's SQLite database.</p>
     </div>
+      </div>
+      </div>
   </section>
 
   <div id="tracker-app" class="tracker-app" hidden>
     <header class="app-header">
-      <a class="brand" href="#" data-view-link="periods"><span class="brand-mark" aria-hidden="true">♡</span><span>Period Tracker</span></a>
+      <a class="brand" href="#" data-view-link="dashboard"><span class="brand-mark" aria-hidden="true">♡</span><span>Cycle Care Tracker</span></a>
       <nav class="top-nav" aria-label="Main navigation">
-        <button class="nav-item active" type="button" data-view="periods" aria-current="page">Periods</button>
+        <button class="nav-item active" type="button" data-view="dashboard" aria-current="page">Overview</button>
+        <button class="nav-item" type="button" data-view="periods">Periods</button>
         <button class="nav-item" type="button" data-view="food">Food &amp; Care</button>
         <button class="nav-item" type="button" data-view="budget">Budget &amp; Costs</button>
+        <button class="nav-item" type="button" data-view="settings">Reminders &amp; Settings</button>
       </nav>
       <div class="header-actions">
         <span class="user-name" id="user-name"></span>
@@ -119,7 +219,78 @@
     <main class="app-main">
       <div id="loading-state" class="loading-state" aria-live="polite">Loading your tracker…</div>
       <div id="tracker-content" hidden>
-        <section class="view active" data-view="periods" aria-labelledby="periods-title">
+        <section class="view active" data-view="dashboard" aria-labelledby="dashboard-title">
+          <div class="page-heading">
+            <div><p class="eyebrow">YOUR HEALTH, AT A GLANCE</p><h1 id="dashboard-title">Cycle overview</h1></div>
+            <p class="subtle" id="dashboard-today"></p>
+          </div>
+          <div id="reminder-banner" class="reminder-banner" role="status" hidden></div>
+          <article class="card cycle-summary">
+            <div>
+              <p class="eyebrow">CYCLE CHECK-IN</p>
+              <h2 id="dashboard-countdown">Log a period to see your estimate</h2>
+              <p id="phase-tip" class="summary-copy"></p>
+              <span id="phase-badge" class="phase-badge">Cycle phase</span>
+            </div>
+            <dl class="summary-stats">
+              <div><dt>Average cycle</dt><dd id="dashboard-average-cycle">—</dd></div>
+              <div><dt>Average period</dt><dd id="dashboard-average-period">—</dd></div>
+              <div><dt>Cycle pattern</dt><dd id="dashboard-regularity">—</dd></div>
+            </dl>
+          </article>
+          <div class="quick-actions" aria-label="Quick actions">
+            <button class="button button-primary" type="button" data-quick-action="flow">Log Today's Flow</button>
+            <button class="button button-soft" type="button" data-quick-action="symptom">Log Symptom</button>
+            <button class="button button-soft" type="button" data-quick-action="expense">Add Expense</button>
+          </div>
+          <section class="card calendar-card">
+            <div class="card-heading">
+              <div><p class="eyebrow">YOUR CYCLE, DAY BY DAY</p><h2 id="calendar-month-label">Calendar</h2></div>
+              <div class="calendar-controls">
+                <button class="icon-button" id="calendar-previous" type="button" aria-label="Previous month">‹</button>
+                <button class="button button-soft" id="calendar-today" type="button">Today</button>
+                <button class="icon-button" id="calendar-next" type="button" aria-label="Next month">›</button>
+              </div>
+            </div>
+            <div class="calendar-weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+            <div id="cycle-calendar" class="cycle-calendar" role="grid" aria-label="Cycle calendar"></div>
+            <div class="calendar-legend">
+              <span><i class="legend-dot logged"></i>Logged flow</span>
+              <span><i class="legend-dot predicted"></i>Predicted period</span>
+              <span><i class="legend-dot fertile"></i>Fertile window</span>
+              <span><i class="legend-dot symptom"></i>Health log</span>
+            </div>
+          </section>
+          <div class="dashboard-lower">
+            <section class="card">
+              <p class="eyebrow">PATTERNS OVER TIME</p><h2>Cycle patterns &amp; insights</h2>
+              <div id="cycle-insights" class="insight-grid"></div>
+            </section>
+            <section class="card daily-entry-card" id="daily-entry-card">
+              <div class="card-heading"><div><p class="eyebrow">YOUR PRIVATE JOURNAL</p><h2 id="daily-entry-title">Today's check-in</h2></div><button class="text-button" id="daily-entry-close" type="button">Close</button></div>
+              <form id="daily-log-form" class="simple-form">
+                <label class="field"><span>Log date</span><input id="daily-log-date" type="date" required></label>
+                <label class="field"><span>Flow intensity</span><select id="daily-flow"><option value="">No flow logged</option><option>Spotting</option><option>Light</option><option>Medium</option><option>Heavy</option></select></label>
+                <label class="field"><span>Period end date <span class="subtle">(optional)</span></span><input id="daily-period-end" type="date"></label>
+                <label class="field"><span>Mood</span><select id="daily-mood"><option value="">Not set</option><option>Happy</option><option>Calm</option><option>Okay</option><option>Anxious</option><option>Low</option><option>Irritable</option></select></label>
+                <div class="daily-number-grid">
+                  <label class="field"><span>Energy (1–5)</span><input id="daily-energy" type="number" min="1" max="5" placeholder="—"></label>
+                  <label class="field"><span>Pain (0–5)</span><input id="daily-pain" type="number" min="0" max="5" value="0"></label>
+                  <label class="field"><span>Water glasses</span><input id="daily-water" type="number" min="0" max="40" value="0"></label>
+                  <label class="field"><span>Sleep hours</span><input id="daily-sleep" type="number" min="0" max="24" step="0.5" placeholder="—"></label>
+                </div>
+                <fieldset class="symptom-options"><legend>Symptoms</legend>
+                  <label><input type="checkbox" name="daily-symptom" value="Cramps"> Cramps</label><label><input type="checkbox" name="daily-symptom" value="Fatigue"> Fatigue</label><label><input type="checkbox" name="daily-symptom" value="Bloating"> Bloating</label><label><input type="checkbox" name="daily-symptom" value="Headache"> Headache</label><label><input type="checkbox" name="daily-symptom" value="Mood Swings"> Mood swings</label><label><input type="checkbox" name="daily-symptom" value="Back Pain"> Back pain</label><label><input type="checkbox" name="daily-symptom" value="Spotting"> Spotting</label>
+                </fieldset>
+                <label class="checkbox-line"><input id="daily-medication" type="checkbox"> Medication taken</label>
+                <label class="field"><span>Notes</span><textarea id="daily-notes" maxlength="2000" rows="2" placeholder="Anything you want to remember"></textarea></label>
+                <button class="button button-primary" id="daily-log-submit" type="submit">Save daily log</button>
+              </form>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" data-view="periods" aria-labelledby="periods-title" hidden>
           <div class="page-heading">
             <div><p class="eyebrow">YOUR PERSONAL CYCLE LOG</p><h1 id="periods-title">Period tracker</h1></div>
             <button class="button button-soft" id="print-button" type="button">Print doctor summary</button>
@@ -148,6 +319,7 @@
                   <label for="period-date">Period start date</label>
                   <input id="period-date" name="startDate" type="date" required>
                 </div>
+                <div class="field"><label for="period-end-date">Period end date <span class="subtle">(optional; calculates duration)</span></label><input id="period-end-date" name="endDate" type="date"></div>
                 <div class="field">
                   <label for="flow">Flow</label>
                   <select id="flow" name="flow" required>
@@ -189,12 +361,20 @@
           <article class="card food-card">
             <p id="food-current-match" class="subtle"></p>
             <div class="food-condition-tabs" role="tablist" aria-label="Food and care topics">
+              <button class="food-condition-tab" type="button" role="tab" data-food-phase="menstrual" aria-selected="false">Menstrual</button>
+              <button class="food-condition-tab" type="button" role="tab" data-food-phase="follicular" aria-selected="false">Follicular</button>
+              <button class="food-condition-tab" type="button" role="tab" data-food-phase="ovulation" aria-selected="false">Ovulation</button>
+              <button class="food-condition-tab" type="button" role="tab" data-food-phase="luteal" aria-selected="false">Luteal</button>
               <button class="food-condition-tab" type="button" role="tab" data-food-condition="heavy" aria-selected="false">Heavy flow</button>
               <button class="food-condition-tab" type="button" role="tab" data-food-condition="medium" aria-selected="false">Light / medium</button>
               <button class="food-condition-tab" type="button" role="tab" data-food-condition="late" aria-selected="false">Late period</button>
               <button class="food-condition-tab" type="button" role="tab" data-food-condition="short" aria-selected="false">Short cycle</button>
             </div>
             <div id="food-guide-content"></div>
+            <section class="self-care-panel">
+              <div><p class="eyebrow">SMALL STEPS FOR TODAY</p><h2>Self-care checklist</h2><p class="subtle" id="self-care-date-label"></p></div>
+              <div id="self-care-checklist" class="self-care-checklist"></div>
+            </section>
             <p class="food-disclaimer">These are general nutrition suggestions, not a medical prescription. Please consult a gynecologist for persistent irregular, very heavy, or delayed periods.</p>
           </article>
         </section>
@@ -214,7 +394,16 @@
               </div>
               <div class="budget-meter" role="progressbar" id="budget-progress" aria-label="Monthly budget used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="budget-fill" id="budget-fill"></div></div>
               <p class="budget-note" id="budget-message"></p>
+              <div class="analytics-grid">
+                <section class="analytics-panel"><h3>Monthly spending · last 6 months</h3><div id="monthly-spending-chart" class="chart-wrap"></div></section>
+                <section class="analytics-panel"><h3>Category breakdown</h3><div id="category-breakdown-chart" class="chart-wrap"></div></section>
+              </div>
               <h3 class="list-heading">Expenses this month</h3>
+              <div class="expense-filters">
+                <label class="field"><span>Category</span><select id="expense-filter-category"><option value="">All categories</option><option>Pads</option><option>Tampons</option><option>Menstrual Cup</option><option>Pain Relief</option><option>Doctor Visits</option><option>Medicines</option><option>Nutrition/Supplements</option><option>Sanitary Pads</option><option>Menstrual Cup / Tampons</option><option>Pain Relief / Medicines</option><option>Doctor Consultation</option><option>Lab Tests / Scans</option><option>Diet / Supplements</option><option>Hygiene / Intimate Care</option><option>Other</option></select></label>
+                <label class="field"><span>Search notes / category</span><input id="expense-search" type="search" placeholder="Search expenses"></label>
+                <button class="button button-soft" id="export-expenses-csv" type="button">Export expenses CSV</button>
+              </div>
               <div id="expense-history" class="entry-list"></div>
             </section>
 
@@ -227,7 +416,7 @@
                 <div class="field">
                   <label for="category">Category</label>
                   <select id="category" name="category" required>
-                    <option>Sanitary Pads</option><option>Menstrual Cup / Tampons</option><option>Pain Relief / Medicines</option><option>Doctor Consultation</option><option>Lab Tests / Scans</option><option>Diet / Supplements</option><option>Hygiene / Intimate Care</option><option>Other</option>
+                    <option>Pads</option><option>Tampons</option><option>Menstrual Cup</option><option>Pain Relief</option><option>Doctor Visits</option><option>Medicines</option><option>Nutrition/Supplements</option><option>Other</option>
                   </select>
                 </div>
                 <div class="field"><label for="amount">Amount (₹)</label><input id="amount" name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" inputmode="decimal" required></div>
@@ -237,6 +426,27 @@
                   <button class="button button-quiet" id="cancel-expense-edit" type="button" hidden>Cancel edit</button>
                 </div>
               </form>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" data-view="settings" aria-labelledby="settings-title" hidden>
+          <div class="page-heading"><div><p class="eyebrow">PERSONALIZE YOUR TRACKER</p><h1 id="settings-title">Reminders &amp; Settings</h1></div></div>
+          <div class="settings-layout">
+            <section class="card">
+              <p class="eyebrow">YOUR DEFAULTS</p><h2>Cycle &amp; budget settings</h2>
+              <form id="tracker-settings-form" class="simple-form">
+                <label class="field"><span>Default cycle length (days)</span><input id="settings-cycle-length" type="number" min="15" max="45" required></label>
+                <label class="field"><span>Default period duration (days)</span><input id="settings-period-duration" type="number" min="1" max="15" required></label>
+                <label class="field"><span>Preferred currency symbol</span><input id="settings-currency" type="text" maxlength="4" required></label>
+                <button class="button button-primary" type="submit">Save settings</button>
+              </form>
+            </section>
+            <section class="card">
+              <p class="eyebrow">YOUR DATA, YOUR CHOICE</p><h2>Backup &amp; reports</h2>
+              <p class="subtle">Download your cycle, wellbeing, expense, and self-care records for your own backup.</p>
+              <div class="form-actions"><button class="button button-soft" id="export-json" type="button">Download full JSON backup</button><button class="button button-soft" id="export-full-csv" type="button">Download full CSV export</button><button class="button button-soft" id="settings-print-button" type="button">Print doctor summary</button></div>
+              <p class="privacy-note">Cycle predictions are estimates for personal tracking, not a medical diagnosis.</p>
             </section>
           </div>
         </section>

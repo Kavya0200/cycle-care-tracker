@@ -17,6 +17,7 @@ const sessionSecret = process.env.SESSION_SECRET
   ? Buffer.from(process.env.SESSION_SECRET)
   : crypto.randomBytes(32);
 const FLOWS = new Set(["Light", "Medium", "Heavy"]);
+const FLOW_INTENSITIES = new Set(["Light", "Medium", "Heavy", "Spotting"]);
 const PAIN_LEVELS = new Set(["None", "Mild", "Moderate", "Severe"]);
 const SYMPTOMS = new Set([
   "Cramps", "Fatigue", "Headache", "Mood Swings", "Back Pain", "Spotting", "Bloating"
@@ -27,6 +28,13 @@ const RECOVERY_QUESTIONS = [
   "What is your favourite food?"
 ];
 const CATEGORIES = [
+  "Pads",
+  "Tampons",
+  "Menstrual Cup",
+  "Pain Relief",
+  "Doctor Visits",
+  "Medicines",
+  "Nutrition/Supplements",
   "Sanitary Pads",
   "Menstrual Cup / Tampons",
   "Pain Relief / Medicines",
@@ -80,14 +88,21 @@ function columnsFor(table) {
   return all(`PRAGMA table_info(${table})`).map((column) => column.name);
 }
 
-function createExpensesTable() {
+function createExpenseEntriesTable() {
   database.run(`
-    CREATE TABLE expenses (
+    CREATE TABLE IF NOT EXISTS expense_entries (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER REFERENCES users(id),
       expense_date TEXT NOT NULL,
       category TEXT NOT NULL CHECK (category IN (
         'Sanitary Pads',
+        'Pads',
+        'Tampons',
+        'Menstrual Cup',
+        'Pain Relief',
+        'Doctor Visits',
+        'Medicines',
+        'Nutrition/Supplements',
         'Menstrual Cup / Tampons',
         'Pain Relief / Medicines',
         'Doctor Consultation',
@@ -116,6 +131,55 @@ function createSymptomLogsTable() {
       UNIQUE (user_id, log_date)
     )
   `);
+}
+
+function createDailyLogsTable() {
+  database.run(`
+    CREATE TABLE IF NOT EXISTS daily_logs (
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      log_date TEXT NOT NULL,
+      mood TEXT NOT NULL DEFAULT '',
+      energy_level INTEGER,
+      pain_level INTEGER NOT NULL DEFAULT 0,
+      water_glasses INTEGER NOT NULL DEFAULT 0,
+      sleep_hours REAL,
+      symptoms TEXT NOT NULL DEFAULT '[]',
+      medication_taken INTEGER NOT NULL DEFAULT 0,
+      notes TEXT NOT NULL DEFAULT '',
+      flow_intensity TEXT NOT NULL DEFAULT '',
+      period_end_date TEXT,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, log_date)
+    )
+  `);
+}
+
+function createSelfCareTable() {
+  database.run(`
+    CREATE TABLE IF NOT EXISTS self_care_logs (
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      log_date TEXT NOT NULL,
+      checklist TEXT NOT NULL DEFAULT '[]',
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, log_date)
+    )
+  `);
+}
+
+function createUserSettingsTable() {
+  database.run(`
+    CREATE TABLE IF NOT EXISTS user_settings (
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      key TEXT NOT NULL,
+      value TEXT NOT NULL,
+      PRIMARY KEY (user_id, key)
+    )
+  `);
+}
+
+function createSchemaMigrationsTable() {
+  database.run("CREATE TABLE IF NOT EXISTS schema_migrations (migration_key TEXT PRIMARY KEY, applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)");
 }
 
 function migrateDatabase() {
@@ -161,22 +225,36 @@ function migrateDatabase() {
     if (!cycleColumns.has("symptoms")) {
       database.run("ALTER TABLE cycles ADD COLUMN symptoms TEXT NOT NULL DEFAULT '[]'");
     }
+    if (!cycleColumns.has("end_date")) {
+      database.run("ALTER TABLE cycles ADD COLUMN end_date TEXT");
+    }
 
-    if (!tableExists("expenses")) {
-      createExpensesTable();
-    } else {
-      const expenseColumns = columnsFor("expenses");
-      const expenseSql = get("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'expenses'").sql;
-      if (!expenseColumns.includes("user_id") || !expenseSql.includes("'Sanitary Pads'")) {
-        const oldColumns = new Set(expenseColumns);
-        const userIdExpression = oldColumns.has("user_id") ? "user_id" : "NULL";
-        const createdAtExpression = oldColumns.has("created_at") ? "created_at" : "CURRENT_TIMESTAMP";
-        database.run("ALTER TABLE expenses RENAME TO expenses_legacy");
-        createExpensesTable();
+    createExpenseEntriesTable();
+    createUserSettingsTable();
+    createSchemaMigrationsTable();
+    const copiedLegacyData = Boolean(get(
+      "SELECT migration_key FROM schema_migrations WHERE migration_key = ?",
+      ["copy_legacy_expenses_and_settings"]
+    ));
+    if (!copiedLegacyData && tableExists("expenses")) {
+      const expenseColumns = new Set(columnsFor("expenses"));
+      if (["id", "expense_date", "category", "amount"].every((column) => expenseColumns.has(column))) {
+        const userId = expenseColumns.has("user_id")
+          ? "CASE WHEN EXISTS (SELECT 1 FROM users WHERE users.id = expenses.user_id) THEN expenses.user_id ELSE NULL END"
+          : "NULL";
+        const notes = expenseColumns.has("notes") ? "COALESCE(notes, '')" : "''";
+        const createdAt = expenseColumns.has("created_at") ? "COALESCE(created_at, CURRENT_TIMESTAMP)" : "CURRENT_TIMESTAMP";
         database.run(`
-          INSERT INTO expenses (id, user_id, expense_date, category, amount, notes, created_at)
-          SELECT id, ${userIdExpression}, expense_date,
+          INSERT OR IGNORE INTO expense_entries (id, user_id, expense_date, category, amount, notes, created_at)
+          SELECT id, ${userId}, expense_date,
             CASE category
+              WHEN 'Pads' THEN 'Pads'
+              WHEN 'Tampons' THEN 'Tampons'
+              WHEN 'Menstrual Cup' THEN 'Menstrual Cup'
+              WHEN 'Pain Relief' THEN 'Pain Relief'
+              WHEN 'Doctor Visits' THEN 'Doctor Visits'
+              WHEN 'Medicines' THEN 'Medicines'
+              WHEN 'Nutrition/Supplements' THEN 'Nutrition/Supplements'
               WHEN 'Pads/Tampons' THEN 'Sanitary Pads'
               WHEN 'Pain Relief/Medicine' THEN 'Pain Relief / Medicines'
               WHEN 'Doctor Visit' THEN 'Doctor Consultation'
@@ -185,45 +263,44 @@ function migrateDatabase() {
               WHEN 'Hygiene / Intimate Care' THEN 'Hygiene / Intimate Care'
               WHEN 'Menstrual Cup / Tampons' THEN 'Menstrual Cup / Tampons'
               WHEN 'Sanitary Pads' THEN 'Sanitary Pads'
+              WHEN 'Pain Relief' THEN 'Pain Relief / Medicines'
+              WHEN 'Medicines' THEN 'Pain Relief / Medicines'
+              WHEN 'Nutrition/Supplements' THEN 'Diet / Supplements'
               ELSE 'Other'
             END,
-            amount, COALESCE(notes, ''), ${createdAtExpression}
-          FROM expenses_legacy
+            amount, ${notes}, ${createdAt}
+          FROM expenses
         `);
-        database.run("DROP TABLE expenses_legacy");
       }
     }
-
-    if (!tableExists("settings")) {
-      database.run(`
-        CREATE TABLE settings (
-          user_id INTEGER NOT NULL REFERENCES users(id),
-          key TEXT NOT NULL,
-          value TEXT NOT NULL,
-          PRIMARY KEY (user_id, key)
-        )
-      `);
-    } else {
-      const settingInfo = all("PRAGMA table_info(settings)");
-      const userColumn = settingInfo.find((column) => column.name === "user_id");
-      const keyColumn = settingInfo.find((column) => column.name === "key");
-      if (!userColumn || userColumn.pk !== 1 || !keyColumn || keyColumn.pk !== 2) {
-        database.run("ALTER TABLE settings RENAME TO settings_legacy");
+    if (!copiedLegacyData && tableExists("settings")) {
+      const settingColumns = new Set(columnsFor("settings"));
+      if (["user_id", "key", "value"].every((column) => settingColumns.has(column))) {
         database.run(`
-          CREATE TABLE settings (
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            key TEXT NOT NULL,
-            value TEXT NOT NULL,
-            PRIMARY KEY (user_id, key)
-          )
+          INSERT OR IGNORE INTO user_settings (user_id, key, value)
+          SELECT user_id, key, value FROM settings
+          WHERE EXISTS (SELECT 1 FROM users WHERE users.id = settings.user_id)
         `);
       }
+    }
+    if (!copiedLegacyData) {
+      database.run("INSERT INTO schema_migrations (migration_key) VALUES (?)", ["copy_legacy_expenses_and_settings"]);
     }
 
     if (!tableExists("symptom_logs")) createSymptomLogsTable();
+    createDailyLogsTable();
+    createSelfCareTable();
+    database.run(`
+      INSERT OR IGNORE INTO daily_logs (user_id, log_date, pain_level, symptoms, notes)
+      SELECT user_id, log_date,
+        CASE pain_level WHEN 'Mild' THEN 1 WHEN 'Moderate' THEN 3 WHEN 'Severe' THEN 5 ELSE 0 END,
+        symptoms, notes
+      FROM symptom_logs
+    `);
     database.run("CREATE INDEX IF NOT EXISTS cycles_user_date ON cycles(user_id, start_date DESC)");
-    database.run("CREATE INDEX IF NOT EXISTS expenses_user_date ON expenses(user_id, expense_date DESC)");
+    database.run("CREATE INDEX IF NOT EXISTS expense_entries_user_date ON expense_entries(user_id, expense_date DESC)");
     database.run("CREATE INDEX IF NOT EXISTS symptom_logs_user_date ON symptom_logs(user_id, log_date DESC)");
+    database.run("CREATE INDEX IF NOT EXISTS daily_logs_user_date ON daily_logs(user_id, log_date DESC)");
     database.run("COMMIT");
     persistDatabase();
   } catch (error) {
@@ -353,6 +430,7 @@ function validateCycle(body) {
   const flow = body && body.flow;
   const notes = body && body.notes === undefined ? "" : body && body.notes;
   const durationDays = body && body.durationDays;
+  const endDate = body && body.endDate;
   const painLevel = body && body.painLevel === undefined ? "None" : body && body.painLevel;
   const symptoms = body && body.symptoms === undefined ? [] : body && body.symptoms;
   if (!isValidDate(startDate)) return "A valid startDate in YYYY-MM-DD format is required.";
@@ -364,10 +442,58 @@ function validateCycle(body) {
       (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 15)) {
     return "Duration must be a whole number from 1 to 15 days.";
   }
+  if (endDate !== undefined && endDate !== null && endDate !== "" &&
+      (!isValidDate(endDate) || endDate < startDate)) {
+    return "Period end date must be a valid date on or after the start date.";
+  }
   if (!PAIN_LEVELS.has(painLevel)) return "Choose a valid pain level.";
   if (!Array.isArray(symptoms) || symptoms.length > SYMPTOMS.size ||
       symptoms.some((symptom) => !SYMPTOMS.has(symptom)) || new Set(symptoms).size !== symptoms.length) {
     return "Choose valid, unique symptoms.";
+  }
+  return null;
+}
+
+const DAILY_SYMPTOMS = new Set([
+  "Cramps", "Fatigue", "Headache", "Mood Swings", "Back Pain", "Spotting", "Bloating"
+]);
+const MOODS = new Set(["", "Happy", "Calm", "Okay", "Anxious", "Low", "Irritable"]);
+const SELF_CARE_ITEMS = new Set(["hydration", "iron-rich-meal", "light-walk", "heat-pad", "rest"]);
+
+function validateDailyLog(body, logDate) {
+  if (!isValidDate(logDate)) return "A valid date in YYYY-MM-DD format is required.";
+  const mood = body && body.mood === undefined ? "" : body && body.mood;
+  const energyLevel = body && body.energyLevel;
+  const painLevel = body && body.painLevel;
+  const waterGlasses = body && body.waterGlasses;
+  const sleepHours = body && body.sleepHours;
+  const symptoms = body && body.symptoms;
+  const medicationTaken = body && body.medicationTaken;
+  const notes = body && body.notes === undefined ? "" : body && body.notes;
+  const flowIntensity = body && body.flowIntensity === undefined ? "" : body && body.flowIntensity;
+  const periodEndDate = body && body.periodEndDate;
+  if (!MOODS.has(mood)) return "Choose a valid mood.";
+  if (energyLevel !== null && energyLevel !== undefined && (!Number.isInteger(energyLevel) || energyLevel < 1 || energyLevel > 5)) {
+    return "Energy level must be from 1 to 5.";
+  }
+  if (!Number.isInteger(painLevel) || painLevel < 0 || painLevel > 5) return "Pain level must be from 0 to 5.";
+  if (!Number.isInteger(waterGlasses) || waterGlasses < 0 || waterGlasses > 40) return "Water glasses must be from 0 to 40.";
+  if (sleepHours !== null && sleepHours !== undefined &&
+      (typeof sleepHours !== "number" || !Number.isFinite(sleepHours) || sleepHours < 0 || sleepHours > 24)) {
+    return "Sleep hours must be from 0 to 24.";
+  }
+  if (!Array.isArray(symptoms) || symptoms.length > DAILY_SYMPTOMS.size ||
+      symptoms.some((symptom) => !DAILY_SYMPTOMS.has(symptom)) || new Set(symptoms).size !== symptoms.length) {
+    return "Choose valid, unique symptoms.";
+  }
+  if (typeof medicationTaken !== "boolean") return "Medication taken must be true or false.";
+  if (typeof notes !== "string" || notes.length > 2000) return "Notes must be text no longer than 2000 characters.";
+  if (typeof flowIntensity !== "string" || (flowIntensity && !FLOW_INTENSITIES.has(flowIntensity))) {
+    return "Choose a valid flow intensity.";
+  }
+  if (periodEndDate !== undefined && periodEndDate !== null && periodEndDate !== "" &&
+      (!isValidDate(periodEndDate) || periodEndDate < logDate)) {
+    return "Period end date must be a valid date on or after this date.";
   }
   return null;
 }
@@ -470,8 +596,8 @@ app.post("/api/auth/register", (request, response) => {
       ]
     );
     user = { id: result.lastInsertRowid, name, email };
-    database.run("INSERT INTO settings (user_id, key, value) VALUES (?, 'default_cycle_length', '20')", [user.id]);
-    database.run("INSERT INTO settings (user_id, key, value) VALUES (?, 'monthly_budget', '1000')", [user.id]);
+    database.run("INSERT INTO user_settings (user_id, key, value) VALUES (?, 'default_cycle_length', '20')", [user.id]);
+    database.run("INSERT INTO user_settings (user_id, key, value) VALUES (?, 'monthly_budget', '1000')", [user.id]);
     database.run("COMMIT");
   } catch (error) {
     database.run("ROLLBACK");
@@ -586,22 +712,27 @@ app.put("/api/auth/recovery-question", requireAuth, (request, response) => {
   return response.json({ recoveryQuestion: question });
 });
 
-app.use(["/api/cycles", "/api/expenses", "/api/settings", "/api/symptoms"], requireAuth);
+app.use([
+  "/api/cycles", "/api/expenses", "/api/settings", "/api/symptoms",
+  "/api/daily-logs", "/api/self-care", "/api/analytics", "/api/export"
+], requireAuth);
 
 function readSettings(userId) {
   const values = Object.fromEntries(
-    all("SELECT key, value FROM settings WHERE user_id = ?", [userId]).map((row) => [row.key, row.value])
+    all("SELECT key, value FROM user_settings WHERE user_id = ?", [userId]).map((row) => [row.key, row.value])
   );
   return {
     defaultCycleLength: Number(values.default_cycle_length || 20),
+    defaultPeriodDuration: Number(values.default_period_duration || 5),
     monthlyBudget: Number(values.monthly_budget || 1000),
+    preferredCurrency: values.preferred_currency || "₹",
     theme: values.theme === "dark" ? "dark" : "light"
   };
 }
 
 app.get("/api/cycles", (request, response) => {
   const cycles = all(
-    "SELECT id, start_date AS startDate, flow, notes, duration_days AS durationDays, pain_level AS painLevel, symptoms, created_at AS createdAt FROM cycles WHERE user_id = ? ORDER BY start_date DESC, id DESC",
+    "SELECT id, start_date AS startDate, end_date AS endDate, flow, notes, duration_days AS durationDays, pain_level AS painLevel, symptoms, created_at AS createdAt FROM cycles WHERE user_id = ? ORDER BY start_date DESC, id DESC",
     [request.user.id]
   );
   const chronological = cycles.slice().reverse();
@@ -639,20 +770,23 @@ app.post("/api/cycles", (request, response) => {
   const error = validateCycle(request.body);
   if (error) return response.status(400).json({ error });
   const result = run(
-    "INSERT INTO cycles (user_id, start_date, flow, notes, duration_days, pain_level, symptoms) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO cycles (user_id, start_date, end_date, flow, notes, duration_days, pain_level, symptoms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     [
       request.user.id,
       request.body.startDate,
+      request.body.endDate || null,
       request.body.flow,
       request.body.notes || "",
-      request.body.durationDays || null,
+      request.body.endDate
+        ? Math.floor((Date.parse(`${request.body.endDate}T00:00:00.000Z`) - Date.parse(`${request.body.startDate}T00:00:00.000Z`)) / 86400000) + 1
+        : request.body.durationDays || null,
       request.body.painLevel || "None",
       JSON.stringify(request.body.symptoms || [])
     ]
   );
   persistDatabase();
   const cycle = get(
-    "SELECT id, start_date AS startDate, flow, notes, duration_days AS durationDays, pain_level AS painLevel, symptoms, created_at AS createdAt FROM cycles WHERE id = ? AND user_id = ?",
+    "SELECT id, start_date AS startDate, end_date AS endDate, flow, notes, duration_days AS durationDays, pain_level AS painLevel, symptoms, created_at AS createdAt FROM cycles WHERE id = ? AND user_id = ?",
     [result.lastInsertRowid, request.user.id]
   );
   return response.status(201).json(cycleRecord(cycle));
@@ -668,12 +802,15 @@ app.put("/api/cycles/:id", (request, response) => {
   const existing = get("SELECT id FROM cycles WHERE id = ? AND user_id = ?", [id, request.user.id]);
   if (!existing) return response.status(404).json({ error: "Period entry not found." });
   run(
-    "UPDATE cycles SET start_date = ?, flow = ?, notes = ?, duration_days = ?, pain_level = ?, symptoms = ? WHERE id = ? AND user_id = ?",
+    "UPDATE cycles SET start_date = ?, end_date = ?, flow = ?, notes = ?, duration_days = ?, pain_level = ?, symptoms = ? WHERE id = ? AND user_id = ?",
     [
       request.body.startDate,
+      request.body.endDate || null,
       request.body.flow,
       request.body.notes || "",
-      request.body.durationDays || null,
+      request.body.endDate
+        ? Math.floor((Date.parse(`${request.body.endDate}T00:00:00.000Z`) - Date.parse(`${request.body.startDate}T00:00:00.000Z`)) / 86400000) + 1
+        : request.body.durationDays || null,
       request.body.painLevel || "None",
       JSON.stringify(request.body.symptoms || []),
       id,
@@ -682,7 +819,7 @@ app.put("/api/cycles/:id", (request, response) => {
   );
   persistDatabase();
   const cycle = get(
-    "SELECT id, start_date AS startDate, flow, notes, duration_days AS durationDays, pain_level AS painLevel, symptoms, created_at AS createdAt FROM cycles WHERE id = ? AND user_id = ?",
+    "SELECT id, start_date AS startDate, end_date AS endDate, flow, notes, duration_days AS durationDays, pain_level AS painLevel, symptoms, created_at AS createdAt FROM cycles WHERE id = ? AND user_id = ?",
     [id, request.user.id]
   );
   return response.json(cycleRecord(cycle));
@@ -707,7 +844,7 @@ app.get("/api/expenses", (request, response) => {
     return response.status(400).json({ error: "Month must be in YYYY-MM format." });
   }
   const expenses = all(
-    "SELECT id, expense_date AS expenseDate, category, amount, notes, created_at AS createdAt FROM expenses WHERE user_id = ? ORDER BY expense_date DESC, id DESC",
+    "SELECT id, expense_date AS expenseDate, category, amount, notes, created_at AS createdAt FROM expense_entries WHERE user_id = ? ORDER BY expense_date DESC, id DESC",
     [request.user.id]
   );
   const currentMonthExpenses = expenses.filter((expense) => expense.expenseDate.slice(0, 7) === currentMonth);
@@ -727,12 +864,12 @@ app.post("/api/expenses", (request, response) => {
   const error = validateExpense(request.body);
   if (error) return response.status(400).json({ error });
   const result = run(
-    "INSERT INTO expenses (user_id, expense_date, category, amount, notes) VALUES (?, ?, ?, ?, ?)",
+    "INSERT INTO expense_entries (user_id, expense_date, category, amount, notes) VALUES (?, ?, ?, ?, ?)",
     [request.user.id, request.body.expenseDate, request.body.category, request.body.amount, request.body.notes || ""]
   );
   persistDatabase();
   const expense = get(
-    "SELECT id, expense_date AS expenseDate, category, amount, notes, created_at AS createdAt FROM expenses WHERE id = ? AND user_id = ?",
+    "SELECT id, expense_date AS expenseDate, category, amount, notes, created_at AS createdAt FROM expense_entries WHERE id = ? AND user_id = ?",
     [result.lastInsertRowid, request.user.id]
   );
   return response.status(201).json(expense);
@@ -745,15 +882,15 @@ app.put("/api/expenses/:id", (request, response) => {
   }
   const error = validateExpense(request.body);
   if (error) return response.status(400).json({ error });
-  const existing = get("SELECT id FROM expenses WHERE id = ? AND user_id = ?", [id, request.user.id]);
+  const existing = get("SELECT id FROM expense_entries WHERE id = ? AND user_id = ?", [id, request.user.id]);
   if (!existing) return response.status(404).json({ error: "Expense not found." });
   run(
-    "UPDATE expenses SET expense_date = ?, category = ?, amount = ?, notes = ? WHERE id = ? AND user_id = ?",
+    "UPDATE expense_entries SET expense_date = ?, category = ?, amount = ?, notes = ? WHERE id = ? AND user_id = ?",
     [request.body.expenseDate, request.body.category, request.body.amount, request.body.notes || "", id, request.user.id]
   );
   persistDatabase();
   const expense = get(
-    "SELECT id, expense_date AS expenseDate, category, amount, notes, created_at AS createdAt FROM expenses WHERE id = ? AND user_id = ?",
+    "SELECT id, expense_date AS expenseDate, category, amount, notes, created_at AS createdAt FROM expense_entries WHERE id = ? AND user_id = ?",
     [id, request.user.id]
   );
   return response.json(expense);
@@ -764,7 +901,7 @@ app.delete("/api/expenses/:id", (request, response) => {
   if (!Number.isSafeInteger(id) || id < 1) {
     return response.status(400).json({ error: "A valid expense id is required." });
   }
-  const result = run("DELETE FROM expenses WHERE id = ? AND user_id = ?", [id, request.user.id]);
+  const result = run("DELETE FROM expense_entries WHERE id = ? AND user_id = ?", [id, request.user.id]);
   if (!result.changes) return response.status(404).json({ error: "Expense not found." });
   persistDatabase();
   return response.status(204).end();
@@ -828,16 +965,152 @@ app.delete("/api/symptoms/:id", (request, response) => {
   return response.status(204).end();
 });
 
+app.get("/api/daily-logs", (request, response) => {
+  const logs = all(
+    `SELECT log_date AS logDate, mood, energy_level AS energyLevel, pain_level AS painLevel,
+      water_glasses AS waterGlasses, sleep_hours AS sleepHours, symptoms,
+      medication_taken AS medicationTaken, notes, flow_intensity AS flowIntensity,
+      period_end_date AS periodEndDate
+     FROM daily_logs WHERE user_id = ? ORDER BY log_date DESC`,
+    [request.user.id]
+  ).map((log) => ({
+    ...log,
+    symptoms: parseSymptoms(log.symptoms),
+    medicationTaken: Boolean(log.medicationTaken)
+  }));
+  return response.json({ logs });
+});
+
+app.put("/api/daily-logs/:date", (request, response) => {
+  const error = validateDailyLog(request.body, request.params.date);
+  if (error) return response.status(400).json({ error });
+  const body = request.body;
+  run(
+    `INSERT INTO daily_logs (
+      user_id, log_date, mood, energy_level, pain_level, water_glasses, sleep_hours,
+      symptoms, medication_taken, notes, flow_intensity, period_end_date, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+    ON CONFLICT(user_id, log_date) DO UPDATE SET
+      mood = excluded.mood, energy_level = excluded.energy_level, pain_level = excluded.pain_level,
+      water_glasses = excluded.water_glasses, sleep_hours = excluded.sleep_hours,
+      symptoms = excluded.symptoms, medication_taken = excluded.medication_taken,
+      notes = excluded.notes, flow_intensity = excluded.flow_intensity,
+      period_end_date = excluded.period_end_date, updated_at = CURRENT_TIMESTAMP`,
+    [
+      request.user.id, request.params.date, body.mood || "", body.energyLevel ?? null,
+      body.painLevel, body.waterGlasses, body.sleepHours ?? null, JSON.stringify(body.symptoms),
+      body.medicationTaken ? 1 : 0, body.notes || "", body.flowIntensity || "",
+      body.periodEndDate || null
+    ]
+  );
+  persistDatabase();
+  const saved = get(
+    `SELECT log_date AS logDate, mood, energy_level AS energyLevel, pain_level AS painLevel,
+      water_glasses AS waterGlasses, sleep_hours AS sleepHours, symptoms,
+      medication_taken AS medicationTaken, notes, flow_intensity AS flowIntensity,
+      period_end_date AS periodEndDate FROM daily_logs WHERE user_id = ? AND log_date = ?`,
+    [request.user.id, request.params.date]
+  );
+  return response.json({ ...saved, symptoms: parseSymptoms(saved.symptoms), medicationTaken: Boolean(saved.medicationTaken) });
+});
+
+app.get("/api/self-care", (request, response) => {
+  const logDate = request.query.date;
+  if (!isValidDate(logDate)) return response.status(400).json({ error: "A valid date in YYYY-MM-DD format is required." });
+  const entry = get(
+    "SELECT checklist FROM self_care_logs WHERE user_id = ? AND log_date = ?",
+    [request.user.id, logDate]
+  );
+  return response.json({ logDate, checklist: entry ? parseSymptoms(entry.checklist) : [] });
+});
+
+app.put("/api/self-care", (request, response) => {
+  const logDate = request.body && request.body.logDate;
+  const checklist = request.body && request.body.checklist;
+  if (!isValidDate(logDate)) return response.status(400).json({ error: "A valid logDate in YYYY-MM-DD format is required." });
+  if (!Array.isArray(checklist) || checklist.some((item) => !SELF_CARE_ITEMS.has(item)) ||
+      new Set(checklist).size !== checklist.length) {
+    return response.status(400).json({ error: "Choose valid, unique self-care items." });
+  }
+  run(
+    `INSERT INTO self_care_logs (user_id, log_date, checklist, updated_at)
+     VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+     ON CONFLICT(user_id, log_date) DO UPDATE SET checklist = excluded.checklist, updated_at = CURRENT_TIMESTAMP`,
+    [request.user.id, logDate, JSON.stringify(checklist)]
+  );
+  persistDatabase();
+  return response.json({ logDate, checklist });
+});
+
+app.get("/api/analytics", (request, response) => {
+  const now = new Date();
+  const months = [];
+  for (let offset = 5; offset >= 0; offset -= 1) {
+    const month = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+    months.push(`${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}`);
+  }
+  const expenses = all(
+    "SELECT category, amount, expense_date AS expenseDate FROM expense_entries WHERE user_id = ?",
+    [request.user.id]
+  );
+  const monthlyTotals = months.map((month) => ({
+    month,
+    amount: expenses.filter((expense) => expense.expenseDate.slice(0, 7) === month)
+      .reduce((sum, expense) => sum + expense.amount, 0)
+  }));
+  const categoryTotals = CATEGORIES.map((category) => ({
+    category,
+    amount: expenses.filter((expense) => expense.category === category)
+      .reduce((sum, expense) => sum + expense.amount, 0)
+  })).filter((item) => item.amount > 0).sort((a, b) => b.amount - a.amount);
+  return response.json({ monthlyTotals, categoryTotals });
+});
+
+app.get("/api/export/json", (request, response) => {
+  const cycles = all(
+    "SELECT id, start_date AS startDate, end_date AS endDate, flow, notes, duration_days AS durationDays, created_at AS createdAt FROM cycles WHERE user_id = ? ORDER BY start_date",
+    [request.user.id]
+  );
+  const expenses = all(
+    "SELECT id, expense_date AS expenseDate, category, amount, notes, created_at AS createdAt FROM expense_entries WHERE user_id = ? ORDER BY expense_date",
+    [request.user.id]
+  );
+  const dailyLogs = all(
+    `SELECT log_date AS logDate, mood, energy_level AS energyLevel, pain_level AS painLevel,
+      water_glasses AS waterGlasses, sleep_hours AS sleepHours, symptoms,
+      medication_taken AS medicationTaken, notes, flow_intensity AS flowIntensity,
+      period_end_date AS periodEndDate FROM daily_logs WHERE user_id = ? ORDER BY log_date`
+    , [request.user.id]
+  ).map((log) => ({ ...log, symptoms: parseSymptoms(log.symptoms), medicationTaken: Boolean(log.medicationTaken) }));
+  const selfCare = all(
+    "SELECT log_date AS logDate, checklist FROM self_care_logs WHERE user_id = ? ORDER BY log_date",
+    [request.user.id]
+  ).map((entry) => ({ logDate: entry.logDate, checklist: parseSymptoms(entry.checklist) }));
+  const data = {
+    exportedAt: new Date().toISOString(),
+    user: { name: request.user.name, email: request.user.email },
+    settings: readSettings(request.user.id),
+    cycles,
+    expenses,
+    dailyLogs,
+    selfCare
+  };
+  response.set("Content-Disposition", 'attachment; filename="cycle-care-backup.json"');
+  return response.json(data);
+});
+
 app.get("/api/settings", (request, response) => {
   response.json(readSettings(request.user.id));
 });
 
 app.put("/api/settings", (request, response) => {
-  const { defaultCycleLength, monthlyBudget, theme } = request.body || {};
+  const { defaultCycleLength, defaultPeriodDuration, monthlyBudget, preferredCurrency, theme } = request.body || {};
   const updateCycleLength = defaultCycleLength !== undefined;
+  const updatePeriodDuration = defaultPeriodDuration !== undefined;
   const updateBudget = monthlyBudget !== undefined;
+  const updateCurrency = preferredCurrency !== undefined;
   const updateTheme = theme !== undefined;
-  if (!updateCycleLength && !updateBudget && !updateTheme) {
+  if (!updateCycleLength && !updatePeriodDuration && !updateBudget && !updateCurrency && !updateTheme) {
     return response.status(400).json({ error: "Provide at least one setting to update." });
   }
   if (updateCycleLength && (!Number.isInteger(defaultCycleLength) || defaultCycleLength < 15 || defaultCycleLength > 45)) {
@@ -846,6 +1119,12 @@ app.put("/api/settings", (request, response) => {
   if (updateBudget && (typeof monthlyBudget !== "number" || !Number.isFinite(monthlyBudget) || monthlyBudget < 0)) {
     return response.status(400).json({ error: "Monthly budget must be zero or a positive amount." });
   }
+  if (updatePeriodDuration && (!Number.isInteger(defaultPeriodDuration) || defaultPeriodDuration < 1 || defaultPeriodDuration > 15)) {
+    return response.status(400).json({ error: "Default period duration must be a whole number from 1 to 15 days." });
+  }
+  if (updateCurrency && (typeof preferredCurrency !== "string" || preferredCurrency.length < 1 || preferredCurrency.length > 4)) {
+    return response.status(400).json({ error: "Currency symbol must be between 1 and 4 characters." });
+  }
   if (updateTheme && theme !== "light" && theme !== "dark") {
     return response.status(400).json({ error: "Theme must be light or dark." });
   }
@@ -853,19 +1132,31 @@ app.put("/api/settings", (request, response) => {
   try {
     if (updateCycleLength) {
       database.run(
-        "INSERT INTO settings (user_id, key, value) VALUES (?, 'default_cycle_length', ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value",
+        "INSERT INTO user_settings (user_id, key, value) VALUES (?, 'default_cycle_length', ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value",
         [request.user.id, String(defaultCycleLength)]
       );
     }
     if (updateBudget) {
       database.run(
-        "INSERT INTO settings (user_id, key, value) VALUES (?, 'monthly_budget', ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value",
+        "INSERT INTO user_settings (user_id, key, value) VALUES (?, 'monthly_budget', ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value",
         [request.user.id, String(monthlyBudget)]
+      );
+    }
+    if (updatePeriodDuration) {
+      database.run(
+        "INSERT INTO user_settings (user_id, key, value) VALUES (?, 'default_period_duration', ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value",
+        [request.user.id, String(defaultPeriodDuration)]
+      );
+    }
+    if (updateCurrency) {
+      database.run(
+        "INSERT INTO user_settings (user_id, key, value) VALUES (?, 'preferred_currency', ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value",
+        [request.user.id, preferredCurrency.trim()]
       );
     }
     if (updateTheme) {
       database.run(
-        "INSERT INTO settings (user_id, key, value) VALUES (?, 'theme', ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value",
+        "INSERT INTO user_settings (user_id, key, value) VALUES (?, 'theme', ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value",
         [request.user.id, theme]
       );
     }
