@@ -5,17 +5,25 @@ const fs = require("node:fs");
 const path = require("node:path");
 const express = require("express");
 const initSqlJs = require("sql.js");
+require("dotenv").config({ quiet: true });
 
 const app = express();
-const port = Number(process.env.PORT) || 3000;
-const databasePath = process.env.DATABASE_PATH
-  ? path.resolve(process.env.DATABASE_PATH)
-  : path.join(__dirname, "database.db");
+const port = process.env.PORT === undefined ? 3000 : Number(process.env.PORT);
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  throw new Error("PORT must be an integer between 1 and 65535.");
+}
+const databasePath = path.resolve(process.env.DATABASE_PATH || "./database.db");
 const cookieName = "period_tracker_session";
 const sessionDurationMs = 7 * 24 * 60 * 60 * 1000;
+if (process.env.NODE_ENV === "production" && !process.env.SESSION_SECRET) {
+  throw new Error("SESSION_SECRET must be set in production.");
+}
 const sessionSecret = process.env.SESSION_SECRET
   ? Buffer.from(process.env.SESSION_SECRET)
   : crypto.randomBytes(32);
+if (process.env.NODE_ENV === "production") {
+  app.set("trust proxy", 1);
+}
 const FLOWS = new Set(["Light", "Medium", "Heavy"]);
 const FLOW_INTENSITIES = new Set(["Light", "Medium", "Heavy", "Spotting"]);
 const PAIN_LEVELS = new Set(["None", "Mild", "Moderate", "Severe"]);
@@ -47,11 +55,14 @@ const CATEGORIES = [
 
 let database;
 let server;
+let startupComplete = false;
+let shutdownRequested = false;
 const recoveryFailures = new Map();
 const recoveryFailureWindowMs = 15 * 60 * 1000;
 const recoveryFailureLimit = 5;
 
 function persistDatabase() {
+  fs.mkdirSync(path.dirname(databasePath), { recursive: true });
   const temporaryPath = `${databasePath}.tmp`;
   fs.writeFileSync(temporaryPath, Buffer.from(database.export()));
   fs.renameSync(temporaryPath, databasePath);
@@ -120,7 +131,7 @@ function createExpenseEntriesTable() {
 
 function createSymptomLogsTable() {
   database.run(`
-    CREATE TABLE symptom_logs (
+    CREATE TABLE IF NOT EXISTS symptom_logs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL REFERENCES users(id),
       log_date TEXT NOT NULL,
@@ -412,9 +423,10 @@ function setSessionCookie(response, userId) {
 }
 
 function clearSessionCookie(response) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
   response.setHeader(
     "Set-Cookie",
-    `${cookieName}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT`
+    `${cookieName}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT${secure}`
   );
 }
 
@@ -547,6 +559,14 @@ function validateExpense(body) {
   }
   return null;
 }
+
+app.get("/api/health", (request, response) => {
+  return response.json({
+    status: "ok",
+    uptime: process.uptime(),
+    timestamp: new Date().toISOString()
+  });
+});
 
 app.use(express.json({ limit: "32kb" }));
 
@@ -1190,16 +1210,47 @@ app.use((error, request, response, next) => {
   if (error.type === "entity.too.large") {
     return response.status(413).json({ error: "Request body is too large." });
   }
+  if (Number.isInteger(error.status) && error.status >= 400 && error.status < 500) {
+    return response.status(error.status).json({ error: "Request could not be processed." });
+  }
   console.error("Request failed:", error);
   return response.status(500).json({ error: "An unexpected server error occurred." });
 });
 
+function finishShutdown() {
+  let exitCode = 0;
+  if (database) {
+    try {
+      persistDatabase();
+    } catch (error) {
+      console.error("Could not save the SQLite database during shutdown:", error);
+      exitCode = 1;
+    }
+    try {
+      database.close();
+    } catch (error) {
+      console.error("Could not close the SQLite database:", error);
+      exitCode = 1;
+    }
+    database = null;
+  }
+  process.exitCode = exitCode;
+}
+
 function stopServer() {
+  if (shutdownRequested) return;
+  shutdownRequested = true;
+
   if (server) {
-    server.close(() => {
-      if (database) database.close();
-      process.exit(0);
+    server.close((error) => {
+      if (error) {
+        console.error("Could not close the HTTP server cleanly:", error);
+        process.exitCode = 1;
+      }
+      finishShutdown();
     });
+  } else if (startupComplete) {
+    finishShutdown();
   }
 }
 
@@ -1207,11 +1258,17 @@ process.on("SIGINT", stopServer);
 process.on("SIGTERM", stopServer);
 
 initSqlJs().then((SQL) => {
+  fs.mkdirSync(path.dirname(databasePath), { recursive: true });
   database = fs.existsSync(databasePath)
     ? new SQL.Database(fs.readFileSync(databasePath))
     : new SQL.Database();
   migrateDatabase();
-  server = app.listen(port, "localhost", () => {
+  startupComplete = true;
+  if (shutdownRequested) {
+    finishShutdown();
+    return;
+  }
+  server = app.listen(port, "0.0.0.0", () => {
     console.log(`Budget-Friendly Period Tracker is running at http://localhost:${port}`);
   });
 }).catch((error) => {
